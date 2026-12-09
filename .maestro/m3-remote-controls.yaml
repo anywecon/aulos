@@ -5,6 +5,34 @@ appId: com.anywecon.aulos
 - runFlow: common/fresh-start.yaml
 - runFlow: common/pc-pair.yaml
 
+# Precondition: Next (and the Previous fallback) can change the title only with at least two
+# tracks in the PC's queue. Fail here with a clear message instead of at the title check.
+- evalScript: ${output.queueOk = false}
+- extendedWaitUntil:
+    visible:
+      id: 'pc-queue-0'
+    timeout: 5000
+    optional: true
+- scrollUntilVisible:
+    element:
+      id: 'pc-queue-1'
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      visible:
+        id: 'pc-queue-1'
+    commands:
+      - evalScript: ${output.queueOk = true}
+- assertTrue:
+    condition: ${output.queueOk}
+    label: The PC's queue must hold at least two tracks for the remote-controls flow
+- scrollUntilVisible:
+    element:
+      id: 'pc-play-pause'
+    direction: UP
+    timeout: 5000
+
 # Start from paused, then play and pause again.
 - runFlow:
     when:
