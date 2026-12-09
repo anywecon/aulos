@@ -9,7 +9,7 @@ Binding copy for implementation. Discussion copy: Claude Doc "Android Music App 
 | --- | --- |
 | App name / package | `Aulos`, `com.anywecon.aulos` (full flavour: `com.anywecon.aulos.full`); repo `anywecon/aulos` |
 | Aulos Link plugin | No-go for v1 (2026-10-26); playlist transfer stays JSON export/import. Revisit after v1 |
-| Background downloads | v1 limitation: downloads pause when the app is backgrounded without playback and resume in the foreground; a download foreground service is v1.1 |
+| Background downloads | 1.1.0 (2026-12-09): downloads continue in the background. Android 14+: a user-initiated data transfer job; Android 7–13: a `dataSync` foreground service. Both only keep the process alive and show progress with Cancel; the JS download manager still runs every transfer. Started only from a user action while the app is visible; a stop by the system pauses cleanly and resumes later. (1.0.0: downloads paused in the background without playback) |
 | Licence | GPL-3.0-or-later |
 | Licence: App Store exception | GPL-3.0-or-later + App Store exception (§7), decided 2026-12-09, for M6 iOS: `LICENSE-EXCEPTION.md` (additional permission to convey through the App Store and similar stores; recipients may remove it from their copies); contributions under the same terms (`CONTRIBUTING.md`) |
 | YouTube (`full` flavour) | Not in v1; planned for v1.1 after the `clean` build is stable |
@@ -19,7 +19,7 @@ Binding copy for implementation. Discussion copy: Claude Doc "Android Music App 
 | Languages | English only in v1; all UI strings go through i18n so a translation can be added later without code changes |
 | Jamendo | Deferred (2026-10-24): not in v1; may be added later as another provider |
 | Nuclear Jam access (Nuclear 1.55+) | 2026-11-15: since upstream commit `ad0a14f` (2026-11-01, `http_api/access.rs`) Jam answers 403 unless the caller is on a loopback, private or link-local address and the Host header is an IP address or `localhost`; Tailscale `100.64.0.0/10` and host names (MagicDNS) are refused. 1.0.0: the remote is same-Wi-Fi only, manual pairing takes IP addresses only, and a 403 shows "Nuclear refused the connection…". The cleartext guard is unchanged |
-| Playlist import from the PC (v1.1) | Nuclear 1.55 has `GET /api/playlists` (`routes.rs`): v1.1 imports playlists straight from the paired PC; 1.0.0 keeps the JSON export/import |
+| Playlist import from the PC | PC playlist import via Jam: not possible, index only; JSON export/import stays (2026-12-09). Nuclear's `GET /api/playlists` (`http_api/routes.rs` `get_playlists` → `Playlists.getIndexTree`) returns only id, name, itemCount, totalDurationMs and artwork, and no HTTP endpoint returns a playlist's tracks. Planned for v1.1, dropped |
 | Build-tool dependency overrides | 2026-11-14: npm `overrides` pin `node-forge` ^1.4.3 (GHSA-86w9-cpqp-85rv and the other 1.4.0 advisories), Expo CLI build-time tooling, not in the APK. The `@expo/cli` → `zod` override (GHSA-mrhx-c7xc-m3w5) was removed on 2026-11-14: `@expo/cli` 58.1.20 no longer depends on zod. No HIGH finding is accepted. Re-check on every Expo patch release (incl. `npx expo start --dev-client`) and drop the override once Expo ships the fixed version |
 | iOS | 2026-12-09: planned after v1.1 (publicly committed, nukeop/nuclear Discussion #2265); licence decided 2026-12-09 (App Store exception, see Licence rows). Plan in PROGRESS.md → M6, dependency licences in `docs/licences-ios-review.md` |
 | 1.0.0 release gate | 2026-11-13: the rc.1 dogfood was light use, not 7 days of daily use; no crash or bug seen, and the S23 crash logs held on 2026-11-13 (recent days only) are clean. Fiouri accepted releasing 1.0.0 on that basis; the GitHub release is created only after the full Maestro suite passes on the S23 with the signed 1.0.0 installed over rc.1 |
@@ -131,7 +131,7 @@ Nuclear Jam's HTTP API binds to `0.0.0.0` on ports 4120–4129 and has no authen
 | Search on the PC and send tracks to its queue | `POST /api/search`, `POST /api/queue/add` | Yes |
 | Favorite the PC's current track | `POST /api/favorites/tracks/add` | Yes |
 | Lyrics of the PC's current track | `GET /api/lyrics/current` | Yes |
-| Import the PC's playlists | `GET /api/playlists` (Nuclear 1.55+, `routes.rs`) | v1.1 |
+| Import the PC's playlists | `GET /api/playlists` (Nuclear 1.55+, `routes.rs`) | Not possible: the endpoint returns the index only, no tracks (dropped 2026-12-09, see Decisions) |
 | Import the PC's favorites | No read endpoint | No |
 
 v1 import path: Nuclear exports playlists as JSON; the phone imports those files via the share sheet or file picker. Track refs are re-resolved through the matching provider; unresolved items stay marked "not available offline". Imports are one-way and additive; a re-import updates the playlist with the same Nuclear id and never deletes phone-only items.

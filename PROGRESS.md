@@ -1,10 +1,24 @@
-**Current:** M4 done — Aulos 1.0.0 released on GitHub (2026-11-16, tag v1.0.0 on be5e536, APKs built from e43b2c0)
-**Next step:** none for M4; post-1.0 items below (remote-flow queue precondition, v1.1: download foreground service, playlist import from the PC via GET /api/playlists); after v1.1, M6 iOS (planned; licence decided 2026-12-09: GPL-3.0-or-later + App Store exception)
+**Current:** M5 — Aulos 1.1.0 in progress (1.0.0 released 2026-11-16)
+**Next step:** M5 (1.1.0) in progress, see below; after 1.1.0, M6 iOS (planned; licence decided 2026-12-09: GPL-3.0-or-later + App Store exception)
 **Last session:** 2026-12-09 — licence: App Store exception under GPL-3.0 §7 added (LICENSE-EXCEPTION.md, CONTRIBUTING.md, README, F-Droid description); in-app licence string left unchanged (app code); typecheck, lint, tests, privacy check pass
+
+## M5 — Aulos 1.1.0 (in progress)
+
+- **Scope:** `prompts/M5.md`. Housekeeping (Dependabot, Node 24 pin, TLS proxy via the Windows store), background downloads, remote-flow precondition, in-app licence text, 1.1.0 release prep. No release build (owner).
+- **Dropped:** playlist import from the PC. Nuclear's `GET /api/playlists` (`http_api/routes.rs` `get_playlists` → `Playlists.getIndexTree`) returns only the index (id, name, itemCount, totalDurationMs, artwork), and no Jam endpoint returns a playlist's tracks. JSON export/import stays (SPEC Decisions).
+- **Design: background downloads** (decided with Fiouri 2026-12-09):
+  - Today: the JS `DownloadManager` (`src/downloads/manager.ts`) owns the queue in SQLite; each transfer is expo-file-system's native `DownloadTask`. Nothing keeps the process alive once the app is in the background without playback, so Android freezes it and transfers stall until the app returns.
+  - New local Expo module `modules/download-keepalive` (Kotlin, Android only). It keeps the process alive while downloads run, posts the progress notification with Cancel and reports state; it never transfers data. API 34+: a user-initiated data transfer job (JobScheduler `setUserInitiated`, required network unmetered when Wi-Fi only is on, otherwise any; `RUN_USER_INITIATED_JOBS`). API 24–33: a `dataSync` foreground service (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`; `onTimeout` stops it and reports). No WorkManager (job-quota caveat on Android 16), no new dependency.
+  - Started only from a user action while the app is visible: queueing or retrying a download, and the app coming to the foreground with unfinished downloads (that is how a restart resumes). Never started from the background.
+  - The JS manager stays the single owner of transfers. A pure controller (`src/downloads/keepAlive.ts`) decides when to start, update and stop the keep-alive. The manager gains `pauseAll()` and a run gate: transfers start only while the keep-alive runs or the app is visible.
+  - System stop (`onStopJob`, network constraint unmet, Task Manager stop, FGS `onTimeout`) → native event → `pauseAll()`: running rows become `paused` with their partial files; a row becomes `completed` only after the provider's size/MD5 check, as before. A reschedulable job stop returns `true` from `onStopJob`, so JobScheduler restarts the job when its constraint holds again → native "running" event → the manager resumes. If the JS runtime is gone when a job starts (process died), the job ends at once; the next app open resumes.
+  - Cancel in the notification cancels every unfinished download (partial files deleted) and stops the keep-alive.
+  - Notification: channel "Downloads" (low importance), "Downloading 2 of 5", the track title, determinate progress, Cancel; strings from `t()`. POST_NOTIFICATIONS is requested on API 33+ with the first queued download; if denied, downloads still run.
+  - Tests: controller transitions (visibility, system stop, pause/resume, cancel, empty queue) and the manager's `pauseAll` and run gate; on-device checks per the M5 acceptance list.
 
 ## M6 — iOS (planned, no date)
 
-- **Status:** Planned, after the v1.1 items (download foreground service, playlist import from the PC). Licence decision (a) taken 2026-12-09.
+- **Status:** Planned, after 1.1.0 (M5). Licence decision (a) taken 2026-12-09.
 - **Public commitment:** https://github.com/nukeop/nuclear/discussions/2265#discussioncomment-20258199 (reply 2026-12-09): an iPhone version will happen, not soon, because it needs a different music-library layer and App Store distribution. Post progress updates there and in this repo.
 - **Open questions / workstreams:**
   - **a. Licence — decided 2026-12-09:** GPL-3.0-or-later plus the Aulos App Store Exception, an additional permission under GPL-3.0 §7 ([LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md)); contributions under the same terms ([CONTRIBUTING.md](CONTRIBUTING.md)). Open: the in-app licence string (`settings.licenceId` / `licenceText` in `src/i18n/en.ts`) still says GPL-3.0-or-later only; change it with the iOS work or a v1.1 release. Background: Aulos is GPL-3.0-or-later; App Store terms add usage rules that may conflict with GPL-3.0 §10. Options: add an App Store exception to Aulos's own code (git log on 2026-12-09: one author, Fiouri; every commit also has a `Co-Authored-By: Claude` trailer; no external contributors), or another route (e.g. a different licence for the iOS build, or no App Store release). Inventory: `docs/licences-ios-review.md` (for review, not a legal opinion): nothing shipped is copyleft; copyleft only in build-time tooling.
