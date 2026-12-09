@@ -7,6 +7,27 @@ All notable changes to Aulos are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-09
+
+### Added
+
+- Downloads continue when Aulos is in the background and the screen is off, with a progress
+  notification and a Cancel button that cancels the unfinished downloads. On Android 14 and later
+  this is a user-initiated data transfer, which waits for Wi-Fi by itself when "Wi-Fi only" is on;
+  on Android 7–13 a foreground service. Android 13 and later ask for permission to show the
+  notification when you first download; downloads also run without it. If Android stops the
+  download in the background, it pauses cleanly and continues later; nothing half-written is
+  ever marked as downloaded.
+
+### Changed
+
+- Settings → About shows the licence as GPL-3.0-or-later with the Aulos App Store Exception, an
+  additional permission under GPL-3.0 section 7 (LICENSE-EXCEPTION.md). It allows distribution
+  through app stores whose terms conflict with the GPL, for a future iPhone version.
+- Importing playlists straight from the paired PC, planned for this release, is not possible:
+  Nuclear's API lists playlists without their tracks. Exporting from Nuclear and importing the
+  file stays the way to bring a playlist over.
+
 ## [1.0.0] - 2026-11-13
 
 First stable release, with the same features as 1.0.0-rc.1, which showed no crash or bug in light
@@ -72,6 +93,7 @@ First release candidate, for seven days of daily use before 1.0.0.
   connection must use HTTPS. Nuclear Jam itself has no password: see the pairing guide in the
   README.
 
-[Unreleased]: https://github.com/anywecon/aulos/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/anywecon/aulos/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/anywecon/aulos/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/anywecon/aulos/releases/tag/v1.0.0
 [1.0.0-rc.1]: https://github.com/anywecon/aulos/releases/tag/v1.0.0-rc.1

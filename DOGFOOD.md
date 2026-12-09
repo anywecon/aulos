@@ -89,3 +89,27 @@ Day 1 (2026-10-29): rc.1 installed; see SESSIONS.md for how the data was carried
 - **Wi-Fi only on mobile data:** untested, no SIM with data.
 - **Nuclear 1.55 on the LAN:** `m3-pair-manual` and `m3-remote-controls` pass on the S23 with the
   signed 1.0.0 build (before the pairing change).
+
+## 1.1.0 background downloads (on-device checks)
+
+Run on the S23 (Android 14+: user-initiated data transfer job) and once on an Android 12–13
+device or emulator (foreground service). Use an Internet Archive album of 10+ tracks; nothing
+plays during the checks. Note the time and result of each.
+
+1. **Screen off:** Settings → Sources → Wi-Fi only on, on Wi-Fi. Download the album, go to the
+   home screen and turn the screen off for about 10 minutes. Expected: the "Downloading N tracks"
+   notification with progress stays; after 10 minutes the Downloads list has advanced or
+   finished, with no error.
+2. **Offline playback:** airplane mode on; play a track that finished in step 1.
+3. **Cancel:** start another download, leave the app, tap **Cancel** in the notification.
+   Expected: the notification goes away; Downloads shows nothing in progress; finished downloads
+   stay.
+4. **Force-stop resume:** start a download, wait until one track is part-way, then Settings →
+   Apps → Aulos → Force stop. Open Aulos again. Expected: the download continues from where it
+   stopped (Downloads shows it moving again) and the notification comes back.
+5. **Wi-Fi only:** with Wi-Fi only on, start a download and turn Wi-Fi off (mobile data on).
+   Expected: transfers pause; with the app in the background the notification disappears (the
+   job waits for Wi-Fi); turning Wi-Fi back on continues the downloads, also with the app in the
+   background.
+6. **Notification permission (Android 13+):** on a fresh install, the first download asks to
+   allow notifications. Refuse: downloads still run and finish in the background.

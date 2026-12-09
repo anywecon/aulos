@@ -22,8 +22,9 @@ on your PC. No accounts, no tracking, no analytics.
 - **Collections.** Playlists with drag-to-reorder and JSON import/export, favourite tracks, albums
   and artists, listening history.
 - **Internet Archive.** Search, stream and download public-domain and Creative Commons audio
-  (MP3, FLAC or Ogg). Downloads resume after a restart, can be limited to Wi-Fi and to a storage
-  budget, and play in airplane mode.
+  (MP3, FLAC or Ogg). Downloads continue in the background with a progress notification (Cancel
+  stops them), resume after a restart, can be limited to Wi-Fi and to a storage budget, and play
+  in airplane mode.
 - **Nuclear on your PC.** Find Nuclear on your Wi-Fi or type its IP address on the same Wi-Fi; a
   live remote with play/pause, skip, seek, volume, shuffle, repeat and favourite; the PC's queue,
   search on the PC, "Send to PC" for a phone track, and import of playlists exported from Nuclear.
@@ -107,8 +108,9 @@ is new and never removes anything.
 
 ## Known limitations
 
-- **Background downloads.** Downloads pause when Aulos is in the background without playing
-  music, and resume when you return to it. A download service is planned for v1.1.
+- **Background downloads after a restart.** Downloads that were interrupted because the phone
+  restarted or Aulos was closed continue the next time you open Aulos; Android does not let an
+  app start a download in the background on its own.
 - **Android only.** There is no iOS version.
 - **English only.** Every string goes through i18n, so translations can be added later.
 - The PC remote works on the same Wi-Fi only: Nuclear 1.55 and later refuse connections from

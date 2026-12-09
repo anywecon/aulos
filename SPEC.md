@@ -194,6 +194,7 @@ None starts until the previous gate passes on a real phone.
 | M2 Sources and downloads | SourceProvider interface; Internet Archive; downloads with resume and storage limit | Search, stream and download a track, then play it in airplane mode; provider tests use recorded HTTP fixtures |
 | M3 Nuclear pairing | LAN discovery and manual pairing, live remote over SSE; PC search and send to the PC queue; import Nuclear JSON playlists; Aulos Link plugin spike | Control the PC over LAN and Tailscale (Tailscale void since Nuclear 1.55, see Decisions); an imported Nuclear playlist plays on the phone; spike report with go/no-go |
 | M4 Release | English UI; app icon; ABI splits; release signing; `clean` flavour; public repo `anywecon/aulos`; signed APKs and SHA-256 on GitHub Releases | RC: full suite on the S23, fresh install on API 31 and API 36 emulators, F-Droid metadata ready; final: 7 days of daily use on the S23 with zero crashes |
+| M5 1.1.0 | Downloads continue in the background (user-initiated data transfer job on Android 14+, `dataSync` foreground service on 7–13) with progress and Cancel; Node 24; TLS proxy via the Windows certificate store; licence text with the App Store exception | A download started without playback completes with the app backgrounded and the screen off and plays offline; Cancel in the notification stops it; it resumes after a force-stop on the next launch; Wi-Fi only holds |
 
 Verification gate (every milestone and in CI):
 

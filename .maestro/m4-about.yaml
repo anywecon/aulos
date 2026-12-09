@@ -9,8 +9,8 @@ appId: com.anywecon.aulos
       id: 'settings-privacy'
 - assertVisible:
     id: 'app-version'
-    text: '1.0.0'
-- assertVisible: 'GPL-3.0-or-later'
+    text: '1.1.0'
+- assertVisible: 'GPL-3.0-or-later with App Store exception'
 - assertVisible: 'https://github.com/anywecon/aulos'
 - assertVisible:
     text: 'No accounts, no tracking, no analytics.*'

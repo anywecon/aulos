@@ -1,0 +1,1 @@
+Downloads continue in the background with a progress notification and Cancel (Android 14+: user-initiated data transfer; Android 7-13: foreground service); an interrupted download pauses cleanly and resumes later. About shows the licence with the App Store exception.
