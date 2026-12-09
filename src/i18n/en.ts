@@ -341,9 +341,9 @@ export const en = {
     about: 'About',
     version: 'Version',
     licence: 'Licence',
-    licenceId: 'GPL-3.0-or-later',
+    licenceId: 'GPL-3.0-or-later with App Store exception',
     licenceText:
-      'Aulos is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License, version 3 or any later version.',
+      'Aulos is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License, version 3 or any later version, with the Aulos App Store Exception (LICENSE-EXCEPTION.md in the source code).',
     sourceCode: 'Source code',
     thirdParty: 'Third-party licences',
     thirdPartySummary: 'Open-source packages Aulos is built with',
