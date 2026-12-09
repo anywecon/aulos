@@ -78,6 +78,11 @@ export interface DownloadManagerDeps {
   onLibraryChange: () => void;
   /** Schedules `run` after `ms` (setTimeout; tests pass a fake). */
   schedule?: (run: () => void, ms: number) => void;
+  /**
+   * Transfers may start now: the app is visible or the background keep-alive runs. Without it a
+   * transfer started in the background would stall when Android freezes the app. Default: always.
+   */
+  mayRun?: () => boolean;
 }
 
 const ROW_COLUMNS = `track_id AS trackId, status, format, file_name AS fileName,
@@ -119,6 +124,8 @@ export class DownloadManager {
   /** Transient failures in a row, per download (reset on success and on retry). */
   readonly #failures = new Map<number, number>();
   #pumpChain: Promise<void> = Promise.resolve();
+  /** cancelAll() is running: nothing new starts. */
+  #cancellingAll = false;
 
   constructor(deps: DownloadManagerDeps) {
     this.#deps = deps;
@@ -193,6 +200,10 @@ export class DownloadManager {
       return;
     }
     await this.#stop(trackId, 'cancel');
+    // The transfer finished and was verified just before the abort: keep it as a completed
+    // download (its file and local_path stay consistent) instead of deleting a finished file.
+    const after = await this.#row(trackId);
+    if (after?.status === 'completed') return;
     this.#deletePartials(row.fileName);
     await this.#deps.db.run('DELETE FROM downloads WHERE track_id = ?', [trackId]);
     this.#deps.onChange();
@@ -222,6 +233,32 @@ export class DownloadManager {
     for (const row of await this.list()) await this.remove(row.trackId);
   }
 
+  /**
+   * The background keep-alive was stopped by the system: running transfers become paused with
+   * their partial files and resume on a later pump.
+   */
+  async pauseAll(): Promise<void> {
+    await Promise.all([...this.#active.keys()].map((id) => this.#stop(id, 'interrupt')));
+  }
+
+  /** Cancel in the download notification: every queued, paused or running download is cancelled
+   * and its partial file deleted. Completed and failed downloads stay. */
+  async cancelAll(): Promise<void> {
+    this.#cancellingAll = true;
+    try {
+      // A pump that passed its check before the flag was set may still start one more row.
+      for (let round = 0; round < 3; round += 1) {
+        const rows = (await this.list()).filter(
+          (row) => row.status !== 'completed' && row.status !== 'failed',
+        );
+        if (rows.length === 0) return;
+        for (const row of rows) await this.cancel(row.trackId);
+      }
+    } finally {
+      this.#cancellingAll = false;
+    }
+  }
+
   /** Connectivity changed: pause transfers the gate no longer allows, start the ones it does. */
   async onNetworkChange(status: NetworkStatus): Promise<void> {
     if (!gateOpen(status, this.#deps.settings())) {
@@ -235,6 +272,7 @@ export class DownloadManager {
   /** Starts downloads while the gate is open and fewer than two run. Serialised. */
   pump(): Promise<void> {
     const run = async () => {
+      if (this.#cancellingAll || !(this.#deps.mayRun?.() ?? true)) return;
       if (!gateOpen(await this.#deps.network(), this.#deps.settings())) return;
       const time = this.#deps.now();
       for (const [id, until] of this.#holdUntil) if (until <= time) this.#holdUntil.delete(id);
@@ -249,7 +287,8 @@ export class DownloadManager {
             LIMIT 1`,
           busy,
         );
-        if (!next) return;
+        // pauseAll() or cancelAll() may have run while this pump waited for a transfer to start.
+        if (!next || this.#cancellingAll || !(this.#deps.mayRun?.() ?? true)) return;
         const controller = new AbortController();
         this.#active.set(next.trackId, controller);
         let started = () => {};

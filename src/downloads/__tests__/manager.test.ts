@@ -100,6 +100,8 @@ describe('DownloadManager', () => {
   let scheduled: (() => void)[];
   let tracks: Track[];
   let libraryChanges: number;
+  let mayRun: boolean;
+  let onDownloadStart: () => void;
 
   const provider: SourceProvider = {
     id: 'archive',
@@ -109,6 +111,7 @@ describe('DownloadManager', () => {
     download: (ref, dest, progress, options) =>
       new Promise<LocalFile>((resolve, reject) => {
         calls.push({ ref, dest, options, progress, resolve, reject });
+        onDownloadStart();
         options.signal?.addEventListener('abort', () => reject(abortError()));
       }),
   };
@@ -139,6 +142,7 @@ describe('DownloadManager', () => {
       schedule: (run) => {
         scheduled.push(run);
       },
+      mayRun: () => mayRun,
     });
 
   const statuses = async () =>
@@ -178,6 +182,8 @@ describe('DownloadManager', () => {
     removed = [];
     scheduled = [];
     libraryChanges = 0;
+    mayRun = true;
+    onDownloadStart = () => undefined;
   });
   afterEach(() => db.close());
 
@@ -409,5 +415,120 @@ describe('DownloadManager', () => {
     expect(removed).toContain(`${first.dest}.mp3`);
     const [track] = await getTracks(db, [ids()[0] ?? 0]);
     expect(track?.localPath).toBeNull();
+  });
+
+  it('starts nothing while it may not run (backgrounded without the keep-alive)', async () => {
+    mayRun = false;
+    const manager = createManager();
+    await manager.enqueue(ids());
+    expect(calls).toHaveLength(0);
+    expect(await statuses()).toEqual(ids().map((id) => `${id}:queued`));
+
+    mayRun = true;
+    await manager.pump();
+    expect(calls).toHaveLength(2);
+  });
+
+  it('pauseAll keeps partial files and resumes them on the next pump', async () => {
+    const manager = createManager();
+    await manager.enqueue(ids());
+    calls[0]?.progress({ bytesDone: 400, bytesTotal: 1000 });
+    mayRun = false;
+    await manager.pauseAll();
+    await settle();
+    expect(await db.getAll('SELECT status, bytes_done FROM downloads ORDER BY track_id')).toEqual([
+      { status: 'paused', bytes_done: 400 },
+      { status: 'paused', bytes_done: 0 },
+      { status: 'queued', bytes_done: 0 },
+    ]);
+    expect(removed).toEqual([]);
+    const [track] = await getTracks(db, [ids()[0] ?? 0]);
+    expect(track?.localPath).toBeNull();
+
+    mayRun = true;
+    await manager.pump();
+    expect(calls).toHaveLength(4);
+    expect(calls[2]?.options).toMatchObject({ resume: true });
+    expect(await statuses()).toEqual([
+      `${ids()[0]}:downloading`,
+      `${ids()[1]}:downloading`,
+      `${ids()[2]}:queued`,
+    ]);
+  });
+
+  it('a transfer verified just before a cancel or pause stays a consistent completed download', async () => {
+    const manager = createManager();
+    await manager.enqueue([ids()[0] ?? 0, ids()[1] ?? 0]);
+    const [first, second] = calls;
+    if (!first || !second) throw new Error('no calls');
+    const file = (call: Call): LocalFile => ({
+      uri: `${call.dest}.mp3`,
+      bytes: 1000,
+      format: 'mp3',
+      verified: true,
+    });
+
+    first.resolve(file(first));
+    await manager.cancel(ids()[0] ?? 0);
+    second.resolve(file(second));
+    await manager.pauseAll();
+    await settle();
+
+    expect(await statuses()).toEqual([`${ids()[0]}:completed`, `${ids()[1]}:completed`]);
+    const stored = await getTracks(db, [ids()[0] ?? 0, ids()[1] ?? 0]);
+    expect(stored.map((t) => t.localPath)).toEqual([file(first).uri, file(second).uri]);
+    expect(removed).toEqual([]);
+  });
+
+  it('a pump in flight stops starting transfers once it may no longer run', async () => {
+    const manager = createManager();
+    onDownloadStart = () => {
+      mayRun = false;
+    };
+    await manager.enqueue(ids());
+    expect(calls).toHaveLength(1);
+    expect(await statuses()).toEqual([
+      `${ids()[0]}:downloading`,
+      `${ids()[1]}:queued`,
+      `${ids()[2]}:queued`,
+    ]);
+  });
+  it('cancelAll cancels queued, paused and running downloads; completed and failed ones stay', async () => {
+    const more = await storeTracks(db, [remote(4), remote(5), remote(6)], 1);
+    const [t1, t2, t3] = ids();
+    const [t4, t5, t6] = more.map((t) => t.id);
+    const manager = createManager();
+    await manager.enqueue([t1 ?? 0]);
+    const first = calls[0];
+    if (!first) throw new Error('no call');
+    await complete(first);
+    await manager.enqueue([t2 ?? 0]);
+    calls[1]?.reject(new NotFoundError());
+    await settle();
+    await manager.enqueue([t3 ?? 0, t4 ?? 0]);
+    mayRun = false;
+    await manager.pauseAll();
+    await settle();
+    await manager.enqueue([t5 ?? 0, t6 ?? 0]);
+    mayRun = true;
+    await manager.pump();
+    expect(await statuses()).toEqual([
+      `${t1}:completed`,
+      `${t2}:failed`,
+      `${t3}:downloading`,
+      `${t4}:downloading`,
+      `${t5}:queued`,
+      `${t6}:queued`,
+    ]);
+
+    const before = calls.length;
+    await manager.cancelAll();
+    await settle();
+    expect(await statuses()).toEqual([`${t1}:completed`, `${t2}:failed`]);
+    expect(calls).toHaveLength(before);
+    const partials = (n: number) =>
+      removed.filter((uri) => uri.includes(downloadStem('archive', `item-${n}/track ${n}.mp3`)));
+    expect(partials(3)).toHaveLength(3);
+    expect(partials(5)).toHaveLength(3);
   });
 });

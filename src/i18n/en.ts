@@ -280,6 +280,15 @@ export const en = {
     deleteAll: 'Delete all downloads',
     deleteAllTitle: 'Delete all downloads?',
     deleteAllMessage: 'Downloaded files are removed from this phone. The tracks can still stream.',
+    keepAlive: {
+      channel: 'Downloads',
+      title_one: 'Downloading {{count}} track',
+      title_other: 'Downloading {{count}} tracks',
+      waitingForWifi: 'Waiting for Wi-Fi',
+      waitingForNetwork: 'Waiting for a connection',
+      starting: 'Starting…',
+      cancel: 'Cancel',
+    },
     errors: {
       network: 'Connection failed',
       rateLimit: 'The service was busy',

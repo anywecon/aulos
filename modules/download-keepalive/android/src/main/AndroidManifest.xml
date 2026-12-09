@@ -1,0 +1,21 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Android 14+: downloads run as a user-initiated data transfer job. -->
+  <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+  <!-- Android 7-13: a dataSync foreground service keeps the process alive instead. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+
+  <application>
+    <service
+      android:name="com.anywecon.aulos.downloadkeepalive.DownloadJobService"
+      android:exported="false"
+      android:permission="android.permission.BIND_JOB_SERVICE" />
+    <service
+      android:name="com.anywecon.aulos.downloadkeepalive.DownloadForegroundService"
+      android:exported="false"
+      android:foregroundServiceType="dataSync" />
+    <receiver
+      android:name="com.anywecon.aulos.downloadkeepalive.CancelReceiver"
+      android:exported="false" />
+  </application>
+</manifest>

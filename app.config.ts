@@ -140,11 +140,12 @@ const withSplashBehaviorTargetApi: ConfigPlugin = (config) =>
 
 /**
  * R8 keep rules beyond the consumer rules that Expo modules and React Native libraries ship.
- * The local media-store module is created by Expo's module registry, and its function results
- * are read back by name, so keep it whole.
+ * The local media-store and download-keepalive modules are created by Expo's module registry,
+ * and their function results and records are read back by name, so keep them whole.
  */
 const PROGUARD_RULES = `
 -keep class com.anywecon.aulos.mediastore.** { *; }
+-keep class com.anywecon.aulos.downloadkeepalive.** { *; }
 `;
 
 const WINDOWS_CMAKE_VERSION = '3.31.6';
