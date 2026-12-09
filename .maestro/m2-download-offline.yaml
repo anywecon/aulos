@@ -21,6 +21,12 @@ onFlowComplete:
     id: 'search-song-0-more'
 - tapOn:
     id: 'menu-download'
+# Android 13+ asks once for notifications (the background-download progress notification).
+- runFlow:
+    when:
+      visible: 'Allow Aulos to send you notifications?'
+    commands:
+      - tapOn: 'Allow'
 
 # The download completes (2.9 MB MP3, MD5 checked) and is listed under Downloads.
 - tapOn: 'Settings'
