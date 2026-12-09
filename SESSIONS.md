@@ -770,3 +770,10 @@ With cascades and the favourites cleanup, a transient empty MediaStore result wo
 - `docs/licences-ios-review.md` (for review, no legal conclusion): production tree from `src/about/third-party-licences.json` (499 packages); bundle membership from `npx expo export -p android --source-maps` into a temporary folder outside the repo (an iOS export is refused: `platforms: ['android']` in `app.config.ts`, left unchanged); native code from `ios/` / `android/` folders and React Native's third-party podspecs. 71 packages ship, all permissive; copyleft only in build-time tooling (`lightningcss` MPL-2.0, `node-forge` BSD-3-Clause OR GPL-2.0); 7 shipped packages have no licence file; double-conversion and SocketRocket licences need an upstream check.
 - `git log` authors: one (Fiouri); every commit has a `Co-Authored-By: Claude` trailer.
 - No app code, version, CHANGELOG or release file changed; no dependency changed.
+
+## 2026-12-09 — Licence: App Store exception (GPL-3.0 §7)
+
+- Fiouri's decision: keep GPL-3.0-or-later and add an additional permission under section 7 for the App Store and similar stores (M6 iOS). `git log --format='%an <%ae>' | sort -u` (and committers): only `Fiouri <Fiouri@users.noreply.github.com>`; the `Co-Authored-By: Claude` trailers are not authors.
+- New `LICENSE-EXCEPTION.md` (the exception text, plus the note that recipients may remove it from their copies) and `CONTRIBUTING.md` (contributions under GPL-3.0-or-later plus the exception; opening a PR means agreeing). `LICENSE` unchanged. README Licence section, SPEC Decisions, PROGRESS M6 (a) updated.
+- Source files carry no SPDX headers, so none were added or changed. `package.json` `license` stays `GPL-3.0-or-later`.
+- F-Droid `full_description.txt`: licence sentence now ends "with App Store exception". The in-app licence string (`settings.licenceId`, `settings.licenceText` in `src/i18n/en.ts`, shown in Settings → About) is app code and was left unchanged, as instructed; open in PROGRESS M6 (a).

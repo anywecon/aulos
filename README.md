@@ -173,6 +173,11 @@ See [SPEC.md](SPEC.md) for the design and
 
 ## Licence
 
+Aulos is licensed under GPL-3.0-or-later with the **Aulos App Store Exception**, an additional
+permission under GPL-3.0 section 7 that allows distribution through Apple's App Store and similar
+app stores: see [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md). Contributions are accepted under the
+same terms ([CONTRIBUTING.md](CONTRIBUTING.md)).
+
 Aulos is free software, licensed under the **GNU General Public License, version 3 or later**
 (GPL-3.0-or-later). See [LICENSE](LICENSE). The app icon is original artwork drawn in
 `scripts/render-icons.ts` and is under the same licence. Third-party packages and their licences
