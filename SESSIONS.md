@@ -763,3 +763,10 @@ With cascades and the favourites cleanup, a transient empty MediaStore result wo
 - Downloaded release (temporary folder outside the repo, deleted afterwards): `sha256sum -c` OK for the four APKs and SHA256SUMS.txt identical to `dist/1.0.0`; `apksigner verify --verbose --print-certs` on each: verifies, v2 and v3, one signer, certificate SHA-256 `e4126faaacf8c7a8db989e0d7e87c45050408a99dcf6c15e1094b2581c4edca1`.
 - Step 6 was covered by the release-gate checks the same day: the signed 1.0.0 installed over the earlier install on the S23 with its data kept, and fresh installs on API 36 and API 31.
 - From now on Claude asks Fiouri before changing anything on the S23 (logs, settings, data): the crash buffer was cleared before the release-gate run without asking.
+
+## 2026-12-09 — M6 iOS planned; dependency licence inventory (docs only)
+
+- PROGRESS.md: new milestone M6 — iOS (planned after v1.1, no date) with the public commitment in nukeop/nuclear Discussion #2265 and workstreams a–e (licence, music library layer, build/distribution, Nuclear pairing, background audio). SPEC.md Decisions: iOS row.
+- `docs/licences-ios-review.md` (for review, no legal conclusion): production tree from `src/about/third-party-licences.json` (499 packages); bundle membership from `npx expo export -p android --source-maps` into a temporary folder outside the repo (an iOS export is refused: `platforms: ['android']` in `app.config.ts`, left unchanged); native code from `ios/` / `android/` folders and React Native's third-party podspecs. 71 packages ship, all permissive; copyleft only in build-time tooling (`lightningcss` MPL-2.0, `node-forge` BSD-3-Clause OR GPL-2.0); 7 shipped packages have no licence file; double-conversion and SocketRocket licences need an upstream check.
+- `git log` authors: one (Fiouri); every commit has a `Co-Authored-By: Claude` trailer.
+- No app code, version, CHANGELOG or release file changed; no dependency changed.

@@ -1,6 +1,18 @@
 **Current:** M4 done — Aulos 1.0.0 released on GitHub (2026-11-16, tag v1.0.0 on be5e536, APKs built from e43b2c0)
-**Next step:** none for M4; post-1.0 items below (remote-flow queue precondition, v1.1: download foreground service, playlist import from the PC via GET /api/playlists)
-**Last session:** 2026-11-16 — v1.0.0 published (not draft, not prerelease, Latest; 5 assets); downloaded assets verified (SHA256SUMS OK, apksigner v2+v3, published certificate); S23 release-gate suite 14/14 before the release
+**Next step:** none for M4; post-1.0 items below (remote-flow queue precondition, v1.1: download foreground service, playlist import from the PC via GET /api/playlists); after v1.1, M6 iOS (planned; Fiouri's licence decision first)
+**Last session:** 2026-12-09 — docs only: M6 iOS planned, dependency licence inventory in `docs/licences-ios-review.md` (for review); typecheck, lint, tests and privacy check pass
+
+## M6 — iOS (planned, no date)
+
+- **Status:** Planned, after the v1.1 items (download foreground service, playlist import from the PC). No iOS work starts before the licence decision (a).
+- **Public commitment:** https://github.com/nukeop/nuclear/discussions/2265#discussioncomment-20258199 (reply 2026-12-09): an iPhone version will happen, not soon, because it needs a different music-library layer and App Store distribution. Post progress updates there and in this repo.
+- **Open questions / workstreams:**
+  - **a. Licence (decision needed first):** Aulos is GPL-3.0-or-later; App Store terms add usage rules that may conflict with GPL-3.0 §10. Options: add an App Store exception to Aulos's own code (git log on 2026-12-09: one author, Fiouri; every commit also has a `Co-Authored-By: Claude` trailer; no external contributors), or another route (e.g. a different licence for the iOS build, or no App Store release). Inventory: `docs/licences-ios-review.md` (for review, not a legal opinion): nothing shipped is copyleft; copyleft only in build-time tooling.
+  - **b. Music library layer:** replace the Kotlin MediaStore module (`modules/media-store`) with an iOS equivalent: MPMediaLibrary for non-DRM Music-app items (`assetURL` is nil for DRM/cloud items) and/or import from the Files app into the app's container. Define the scan removal guard on iOS (what "missing" means for library items vs imported files).
+  - **c. Build and distribution:** Apple Developer Program membership; Mac with Xcode vs EAS Build (fallback only); TestFlight; App Store review; privacy manifest (`PrivacyInfo.xcprivacy`, required-reason APIs of the native dependencies).
+  - **d. Nuclear pairing on iOS:** Local Network permission (`NSLocalNetworkUsageDescription`, `NSBonjourServices` if discovery uses Bonjour; LAN discovery prompts the user); the cleartext-to-private-hosts guard needs matching ATS exceptions (`NSAllowsLocalNetworking` or narrower) while the app-code guard stays the enforcement point.
+  - **e. Background audio and lock-screen controls:** expo-audio on iOS (`UIBackgroundModes: audio`, audio session category, Now Playing / remote commands); re-check gapless and interruptions (calls, other apps).
+- **Risks:** the licence decision may rule out the App Store; Apple's yearly fee and a Mac are owner costs; iOS gives no file-system scan comparable to MediaStore, so the library model may change.
 
 ## M4b 1.0.0 (released 2026-11-16)
 
