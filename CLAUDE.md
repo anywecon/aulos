@@ -25,7 +25,7 @@ cd android && ./gradlew lint assembleRelease -Paulos.unsignedRelease=true
 
 Signed release builds are owner-only: Fiouri runs `scripts\Build-Release.ps1`, which prompts for the keystore passwords (`Tools\Signing.psm1`) and passes them to one `gradlew --no-daemon` run as process-scoped `AULOS_STORE_PASSWORD` / `AULOS_KEY_PASSWORD`. Claude never runs it, never builds a signed release, and never reads `~/.gradle/gradle.properties`, keystores or signing env vars.
 
-Behind the TLS-intercepting proxy on the dev machine, prefix Expo CLI commands with `NODE_TLS_REJECT_UNAUTHORIZED=0` and run Gradle with `GRADLE_OPTS=-Djavax.net.ssl.trustStoreType=Windows-ROOT`. Never set these globally or commit them.
+Behind the TLS-intercepting proxy on the dev machine, prefix npm and Expo CLI commands with `NODE_USE_SYSTEM_CA=1` (Node 24.6+ trusts the Windows certificate store, which holds the proxy's root; never disable TLS verification) and run Gradle with `GRADLE_OPTS=-Djavax.net.ssl.trustStoreType=Windows-ROOT`. Never set these globally or commit them.
 
 ## Conventions
 

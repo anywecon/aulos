@@ -22,8 +22,10 @@
   Agents and CI cannot run it: the signing prompts refuse non-interactive sessions.
 
 .PARAMETER TlsProxy
-  Behind a TLS-intercepting proxy: sets NODE_TLS_REJECT_UNAUTHORIZED=0 for the Expo CLI and
-  GRADLE_OPTS=-Djavax.net.ssl.trustStoreType=Windows-ROOT for Gradle, for this run only.
+  Behind a TLS-intercepting proxy whose root certificate is in the Windows certificate store:
+  sets NODE_USE_SYSTEM_CA=1 (Node 24.6+ trusts the Windows store; TLS verification stays on)
+  for npm and the Expo CLI and GRADLE_OPTS=-Djavax.net.ssl.trustStoreType=Windows-ROOT for
+  Gradle, for this run only.
 
 .EXAMPLE
   .\scripts\Build-Release.ps1
@@ -63,7 +65,12 @@ if (-not $env:AULOS_STORE_FILE -and (Test-Path -LiteralPath $DefaultStoreFile)) 
 }
 if (-not $env:AULOS_KEY_ALIAS) { $runEnv['AULOS_KEY_ALIAS'] = $DefaultKeyAlias }
 if ($TlsProxy) {
-  $runEnv['NODE_TLS_REJECT_UNAUTHORIZED'] = '0'
+  # NODE_USE_SYSTEM_CA was added in Node 24.6.0 (.nvmrc pins Node 24).
+  $nodeVersion = [version](node.exe -p 'process.versions.node')
+  if ($nodeVersion -lt [version]'24.6.0') {
+    throw "-TlsProxy needs Node 24.6.0 or later for NODE_USE_SYSTEM_CA (found $nodeVersion); see .nvmrc."
+  }
+  $runEnv['NODE_USE_SYSTEM_CA'] = '1'
   $runEnv['GRADLE_OPTS'] = '-Djavax.net.ssl.trustStoreType=Windows-ROOT'
 }
 $previousEnv = @{}
