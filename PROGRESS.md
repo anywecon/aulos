@@ -1,13 +1,14 @@
 **Current:** M5 — Aulos 1.1.0 ready for the release build (code, docs and release prep on main; not built or tagged)
-**Next step:** Fiouri: S23 checks in DOGFOOD.md "1.1.0 background downloads" (Claude may run them after a yes), then `scripts\Build-Release.ps1` for 1.1.0, tag and release; after that M6 iOS
-**Last session:** 2026-12-09 — M5: background downloads (UIDT API 34+ / dataSync FGS API 24–33), Node 24, NODE_USE_SYSTEM_CA, Dependabot merged, Expo patch updates, 1.1.0 prep; Tier 1 + expo-doctor + Gradle lint/assembleRelease green; Maestro 15/15 on API 31 and API 36
+**Next step:** Fiouri: `scripts\Build-Release.ps1` for 1.1.0; then the S23 checks in DOGFOOD.md "1.1.0 background downloads" with the signed arm64 APK installed over 1.0.0 (Claude has the go-ahead), then tag and release; after that M6 iOS
+**Last session:** 2026-12-09 — M5 follow-up: notification updates every 2.5 s (Cancel 12/12 on API 36), cross-spawn 7.1.2 override (osv 0 critical/high); Tier 1, Gradle lint/assembleRelease green; Maestro API 36 14/15 + m2 passed with a longer wait (archive.org slow); S23 not updated (debug key ≠ release key)
 
 ## M5 — Aulos 1.1.0 (ready for release build, 2026-12-09)
 
 - **Done:** Dependabot #2/#3 merged; Node 24 pinned; TLS proxy via `NODE_USE_SYSTEM_CA=1`; playlist import dropped (below); background downloads; `m3-remote-controls` precondition; in-app licence text with the App Store exception; Expo SDK 58 patch updates; VERSION 1.1.0, versionCode base 10020, CHANGELOG, fastlane changelogs 10020–10023.
 - **Verified:** typecheck, lint, 418 tests, prettier, privacy check, expo-doctor 20/20, `gradlew lint assembleRelease` (unsigned). Maestro 15/15 on API 31 (FGS) and API 36 (UIDT), release x86_64 signed with the debug key. Background downloads finished with the app on the home screen on both emulators; Cancel from the notification cancels and deletes partial files. Details in SESSIONS.md.
-- **Open risks:** on the emulator some `adb` taps on the notification's Cancel were lost while progress updated (check with a finger, DOGFOOD check 3); `npm audit`: 1 critical in build tooling (cross-spawn via eslint/Expo CLI, not in the APK).
-- **Device testing:** S23 checks not run (need Fiouri's go-ahead): DOGFOOD.md "1.1.0 background downloads" 1–6.
+- **Follow-up:** notification updates at most every 2.5 s with the same Cancel intent: Cancel 12/12 on API 36 (was about 2 in 3). cross-spawn overridden to 7.1.2: `osv-scanner` 0 critical, 0 high.
+- **Open risks:** 10 moderate advisories in dev tooling (glob, minimatch; fixes need major versions).
+- **Device testing:** S23 checks not run: a debug-key build cannot update the release-signed 1.0.0 without uninstalling (data loss). They need the signed 1.1.0 from `Build-Release.ps1`: DOGFOOD.md "1.1.0 background downloads" 1–6.
 
 - **Scope:** `prompts/M5.md`. Housekeeping (Dependabot, Node 24 pin, TLS proxy via the Windows store), background downloads, remote-flow precondition, in-app licence text, 1.1.0 release prep. No release build (owner).
 - **Dropped:** playlist import from the PC. Nuclear's `GET /api/playlists` (`http_api/routes.rs` `get_playlists` → `Playlists.getIndexTree`) returns only the index (id, name, itemCount, totalDurationMs, artwork), and no Jam endpoint returns a playlist's tracks. JSON export/import stays (SPEC Decisions).

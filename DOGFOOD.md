@@ -103,9 +103,9 @@ plays during the checks. Note the time and result of each.
 2. **Offline playback:** airplane mode on; play a track that finished in step 1.
 3. **Cancel:** start another download, leave the app, tap **Cancel** in the notification.
    Expected: the notification goes away; Downloads shows nothing in progress; finished downloads
-   stay. Note whether the first tap works: on the emulator, about one in three `adb input tap`
-   taps on Cancel was not delivered while the notification updated its progress (once a second).
-   If a finger tap is also lost, the update rate needs to drop.
+   stay. Note whether the first tap works: the notification now updates at most every 2.5 s
+   (it was once a second, when about one in three `adb input tap` taps on the emulator was lost;
+   12 of 12 taps worked after the change).
 4. **Force-stop resume:** start a download, wait until one track is part-way, then Settings →
    Apps → Aulos → Force stop. Open Aulos again. Expected: the download continues from where it
    stopped (Downloads shows it moving again) and the notification comes back.
