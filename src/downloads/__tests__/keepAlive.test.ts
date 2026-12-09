@@ -201,7 +201,8 @@ describe('KeepAliveController', () => {
     expect(controller.mode).toBe('running');
     expect(controller.mayRun()).toBe(true);
     expect(calls).toEqual(['pump']);
-    expect(updates).toHaveLength(1);
+    // The native side already shows the content it was started with.
+    expect(updates).toHaveLength(0);
   });
 
   it('stops when nothing is left to download', () => {
@@ -398,23 +399,49 @@ describe('KeepAliveController', () => {
     expect(controller.mode).toBe('running');
   });
 
-  it('sends notification changes at most once a second, then the latest one', () => {
-    const controller = create();
-    controller.onWork(work());
-    controller.onNative({ state: 'running', reason: null, rescheduled: false });
-    expect(updates).toHaveLength(1);
-
+  it('sends notification changes at most once per interval, then the latest one', () => {
+    expect(UPDATE_INTERVAL_MS).toBeGreaterThanOrEqual(2000);
+    expect(UPDATE_INTERVAL_MS).toBeLessThanOrEqual(3000);
     const at = (bytesDone: number) =>
       work({ current: { title: 'Track 1', bytesDone, bytesTotal: 1000 } });
-    controller.onWork(at(300));
-    controller.onWork(at(400));
-    expect(updates).toHaveLength(1);
-    advance(UPDATE_INTERVAL_MS);
-    expect(updates).toHaveLength(2);
-    expect(updates[1]?.progress).toBe(40);
+    const controller = create();
+    controller.onWork(at(250));
+    controller.onNative({ state: 'running', reason: null, rescheduled: false });
+    // The start counts as an update: the native side posts the content it was started with.
+    expect(updates).toHaveLength(0);
 
-    controller.onWork(at(400));
+    // Progress every 100 ms for 10 s: at most one update per interval.
+    const sentAt: number[] = [];
+    for (let i = 1; i <= 100; i += 1) {
+      controller.onWork(at(250 + i * 7));
+      advance(100);
+      while (sentAt.length < updates.length) sentAt.push(now);
+    }
+    expect(updates.length).toBeGreaterThanOrEqual(3);
+    expect(updates.length).toBeLessThanOrEqual(Math.ceil(10_000 / UPDATE_INTERVAL_MS));
+    for (let i = 1; i < sentAt.length; i += 1) {
+      expect(sentAt[i]! - sentAt[i - 1]!).toBeGreaterThanOrEqual(UPDATE_INTERVAL_MS);
+    }
+
+    // The latest content goes out after the interval; unchanged content is not re-sent.
+    const count = updates.length;
+    controller.onWork(at(990));
     advance(UPDATE_INTERVAL_MS);
-    expect(updates).toHaveLength(2);
+    expect(updates).toHaveLength(count + 1);
+    expect(updates[count]?.progress).toBe(99);
+    controller.onWork(at(990));
+    advance(UPDATE_INTERVAL_MS);
+    expect(updates).toHaveLength(count + 1);
+  });
+
+  it('does not send the start content again when the keep-alive starts running', () => {
+    const controller = create();
+    controller.onWork(work());
+    advance(60_000);
+    controller.onNative({ state: 'running', reason: null, rescheduled: false });
+    expect(updates).toHaveLength(0);
+    controller.onWork(work({ current: { title: 'Track 1', bytesDone: 500, bytesTotal: 1000 } }));
+    expect(updates).toHaveLength(1);
+    expect(updates[0]?.progress).toBe(50);
   });
 });

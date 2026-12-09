@@ -7,8 +7,9 @@ import type {
 
 import type { DownloadStatus } from './machine';
 
-/** Notification updates are sent at most this often. */
-export const UPDATE_INTERVAL_MS = 1000;
+/** Notification updates are sent at most this often: a notification that is re-posted while it is
+ * being tapped can drop the tap on its Cancel action. */
+export const UPDATE_INTERVAL_MS = 2500;
 /** The foreground service (Android 7-13) waits this long for the network, then stops; the next
  * app open starts it again. A job (Android 14+) waits for its network constraint by itself. */
 export const SERVICE_WAIT_LIMIT_MS = 10 * 60_000;
@@ -199,7 +200,7 @@ export class KeepAliveController {
       if (this.#mode === 'off') return;
       this.#mode = 'running';
       this.#waitingSince = null;
-      this.#push(true);
+      this.#push();
       this.#call(this.#deps.downloads.pump());
       this.#reconcile();
       return;
@@ -247,17 +248,18 @@ export class KeepAliveController {
       return;
     }
     if (this.#kind === 'service' && this.#mode === 'running') this.#checkWaiting();
-    this.#push(false);
+    this.#push();
   }
 
   #start(): void {
     const summary = this.#summary;
+    const content = notificationFor(summary, this.#deps.strings());
     let result: KeepAliveStartResult = 'refused';
     try {
       result = this.#deps.native.start({
         wifiOnly: summary.wifiOnly,
         estimatedBytes: summary.remainingBytes,
-        content: notificationFor(summary, this.#deps.strings()),
+        content,
       });
     } catch (error) {
       this.#deps.onError(error);
@@ -270,6 +272,7 @@ export class KeepAliveController {
     this.#mode = 'pending';
     this.#kind = result;
     this.#startedWifiOnly = summary.wifiOnly;
+    this.#lastContent = JSON.stringify(content);
     this.#lastUpdate = this.#deps.now();
   }
 
@@ -305,19 +308,20 @@ export class KeepAliveController {
     if (now - this.#waitingSince >= SERVICE_WAIT_LIMIT_MS) this.#stop();
   }
 
-  /** Sends the notification content when it changed, at most once per UPDATE_INTERVAL_MS. */
-  #push(force: boolean): void {
+  /** Sends the notification content when it changed, at most once per UPDATE_INTERVAL_MS (the
+   * start counts as an update: the native side posts the content it was started with). */
+  #push(): void {
     if (this.#mode === 'off') return;
     const content = notificationFor(this.#summary, this.#deps.strings());
     const key = JSON.stringify(content);
-    if (!force && key === this.#lastContent) return;
+    if (key === this.#lastContent) return;
     const wait = this.#lastUpdate + UPDATE_INTERVAL_MS - this.#deps.now();
-    if (!force && wait > 0) {
+    if (wait > 0) {
       if (this.#updateScheduled) return;
       this.#updateScheduled = true;
       this.#deps.schedule(() => {
         this.#updateScheduled = false;
-        this.#push(false);
+        this.#push();
       }, wait);
       return;
     }

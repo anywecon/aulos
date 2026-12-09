@@ -63,6 +63,10 @@ internal object KeepAlive {
   private var stopPending = false
   private var wifiOnly = true
   private var appContext: Context? = null
+  /** Created once and reused by every notification update, so a tap is never sent to an intent
+   * that an update just replaced. */
+  private var cancelIntent: PendingIntent? = null
+  private var openIntent: PendingIntent? = null
 
   @Synchronized
   fun attach(context: Context, onState: (String, String?, Boolean) -> Unit) {
@@ -261,15 +265,16 @@ internal object KeepAlive {
   @Synchronized
   fun buildNotification(context: Context): Notification {
     ensureChannel(context)
-    val cancel = PendingIntent.getBroadcast(
-      context,
+    val app = context.applicationContext
+    val cancel = cancelIntent ?: PendingIntent.getBroadcast(
+      app,
       0,
-      Intent(context, CancelReceiver::class.java).setAction(ACTION_CANCEL),
-      PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-    )
-    val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
-      PendingIntent.getActivity(context, 1, it, PendingIntent.FLAG_IMMUTABLE)
-    }
+      Intent(app, CancelReceiver::class.java).setAction(ACTION_CANCEL),
+      PendingIntent.FLAG_IMMUTABLE,
+    ).also { cancelIntent = it }
+    val open = openIntent ?: app.packageManager.getLaunchIntentForPackage(app.packageName)?.let {
+      PendingIntent.getActivity(app, 1, it, PendingIntent.FLAG_IMMUTABLE)
+    }?.also { openIntent = it }
     val progress = content.progress
     return NotificationCompat.Builder(context, CHANNEL_ID)
       .setSmallIcon(R.drawable.aulos_download_notification)
