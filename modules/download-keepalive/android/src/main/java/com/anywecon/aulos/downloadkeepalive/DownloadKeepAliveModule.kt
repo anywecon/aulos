@@ -1,7 +1,10 @@
 package com.anywecon.aulos.downloadkeepalive
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -27,6 +30,8 @@ class StartOptions : Record {
 }
 
 class DownloadKeepAliveModule : Module() {
+  private val handler = Handler(Looper.getMainLooper())
+
   private val context: Context
     get() = appContext.reactContext?.applicationContext ?: throw Exceptions.ReactContextLost()
 
@@ -62,6 +67,12 @@ class DownloadKeepAliveModule : Module() {
 
     Function("stop") {
       KeepAlive.stop(context)
+    }
+
+    // React Native's JS timers stop while the app is in the background (no headless task), but
+    // downloads keep running there under the job or service: their retries and holds wait here.
+    AsyncFunction("delay") { ms: Double, promise: Promise ->
+      handler.postDelayed({ promise.resolve(null) }, ms.toLong().coerceAtLeast(0L))
     }
   }
 }

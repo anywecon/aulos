@@ -9,7 +9,9 @@ import type {
 import { openNodeDb, type NodeDb } from '../../../test/node-db';
 import { migrate } from '../../db/migrate';
 import { MIGRATIONS } from '../../db/migrations';
+import { RECONNECT_HOLD_MS } from '../../downloads/manager';
 import type { FileOps } from '../../downloads/transfer';
+import { NetworkError } from '../../net/errors';
 import { storeTracks } from '../../providers/store';
 import type { LocalFile, RemoteTrack, SourceProvider } from '../../providers/types';
 import { useDownloadsStore, type AppVisibility, type DownloadsKeepAlive } from '../downloads';
@@ -192,6 +194,27 @@ describe('downloads store with the background keep-alive', () => {
       'downloading',
       'queued',
     ]);
+  });
+
+  it('holds and retries wait on the injected timer, which also runs in the background', async () => {
+    const delays: number[] = [];
+    jest.spyOn(provider, 'download').mockRejectedValue(new NetworkError('connection dropped'));
+    await useDownloadsStore.getState().init(db, {
+      provider: (id) => (id === 'archive' ? provider : undefined),
+      files,
+      dir: 'file:///data/files/downloads/',
+      now: () => 1_000,
+      keepAlive,
+      visibility,
+      delay: (ms) => {
+        delays.push(ms);
+        return new Promise<void>(() => undefined);
+      },
+    });
+    await useDownloadsStore.getState().enqueue([ids[0] ?? 0]);
+    await settle();
+    expect(delays).toContain(RECONNECT_HOLD_MS);
+    jest.mocked(provider.download).mockRestore();
   });
 
   it('Cancel in the notification cancels everything and stops the keep-alive', async () => {

@@ -31,6 +31,14 @@ export function stopKeepAlive(): void {
   DownloadKeepAliveModule.stop();
 }
 
+/**
+ * Resolves after `ms` on a native timer, which keeps running while the app is in the background
+ * (React Native's setTimeout does not).
+ */
+export function nativeDelay(ms: number): Promise<void> {
+  return DownloadKeepAliveModule.delay(ms);
+}
+
 export function onKeepAliveState(listener: (event: KeepAliveStateEvent) => void): () => void {
   const subscription = DownloadKeepAliveModule.addListener('onKeepAliveState', listener);
   return () => subscription.remove();

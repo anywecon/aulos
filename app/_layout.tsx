@@ -11,7 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { DbProvider } from '@/db/DbProvider';
 import type { Db } from '@/db/types';
 import { useOpenDb } from '@/db/useOpenDb';
-import { appKeepAlive, appVisibility } from '@/downloads/appKeepAlive';
+import { appDelay, appKeepAlive, appVisibility } from '@/downloads/appKeepAlive';
 import { requestNotificationPermission } from '@/downloads/notificationPermission';
 import { expoFileOps } from '@/downloads/transfer';
 import { useLibraryLifecycle } from '@/library/useLibraryLifecycle';
@@ -50,6 +50,7 @@ const onDbReady = async (db: Db) => {
       files: expoFileOps,
       dir: downloadsDir(),
       keepAlive: appKeepAlive,
+      delay: appDelay,
       visibility: appVisibility,
       requestNotifications: requestNotificationPermission,
     });

@@ -51,6 +51,11 @@ export interface AppVisibility {
 export type DownloadsInitDeps = Pick<DownloadManagerDeps, 'provider' | 'files' | 'dir'> & {
   now?: () => number;
   keepAlive?: DownloadsKeepAlive;
+  /**
+   * Waits `ms` on a timer that also runs in the background (the native one in the app). Default
+   * setTimeout, which React Native pauses while the app is in the background.
+   */
+  delay?: (ms: number) => Promise<void>;
   visibility?: AppVisibility;
   /** Asks for the notification permission (Android 13+) when the user queues downloads. */
   requestNotifications?: () => Promise<void>;
@@ -142,6 +147,18 @@ export const useDownloadsStore = create<DownloadsState>()((set) => {
     async init(db, deps) {
       runtime?.unsubscribe();
       let controller: KeepAliveController | null = null;
+      const delay =
+        deps.delay ??
+        ((ms: number) =>
+          new Promise<void>((resolve) => {
+            setTimeout(resolve, ms);
+          }));
+      const schedule = (run: () => void, ms: number) => {
+        void (async () => {
+          await delay(ms);
+          run();
+        })();
+      };
       const manager = new DownloadManager({
         db,
         provider: deps.provider,
@@ -160,6 +177,8 @@ export const useDownloadsStore = create<DownloadsState>()((set) => {
           });
         },
         mayRun: () => controller?.mayRun() ?? true,
+        schedule,
+        sleep: delay,
       });
       deps.files.ensureDir(deps.dir);
       const unsubscribers = [
@@ -181,9 +200,7 @@ export const useDownloadsStore = create<DownloadsState>()((set) => {
             },
             strings: keepAliveStrings,
             now: deps.now ?? Date.now,
-            schedule: (run, ms) => {
-              setTimeout(run, ms);
-            },
+            schedule,
             onError: (error) => console.error('Download keep-alive call failed', error),
           },
           deps.visibility?.visible() ?? true,
