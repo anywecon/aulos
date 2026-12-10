@@ -9,6 +9,12 @@ All notable changes to Aulos are documented here. The format follows
 
 ## [1.1.0] - 2026-12-09
 
+### Fixed
+
+- Saving a favourite, the listening history, a playlist change or a setting could fail with
+  "database is locked" while a library scan or a download wrote at the same moment. All database
+  writes now wait for each other.
+
 ### Added
 
 - Downloads continue when Aulos is in the background and the screen is off, with a progress

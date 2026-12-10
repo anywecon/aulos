@@ -128,5 +128,6 @@ plays during the checks. Note the time and result of each.
 | 6. Notification permission | **Fail (partial).** The prompt came with the first download and was refused; the job ran in the background without a notification, as expected, but the queue stalled at 5 of 9. |
 
 Checks 1 and 6 fail for one cause: a download whose start write hit "database is locked" kept its
-transfer slot, and after two such failures nothing started until the app restarted. Fixed on the
-local branch `fix/download-slot-leak` (not in 1.1.0); re-run 1 and 6 on the build that carries it.
+transfer slot, and after two such failures nothing started until the app restarted. Fixed on main
+(merge 020de65, single database writer, retried state writes, native timer for holds); re-run 1
+and 6 on the rebuilt 1.1.0, then the full S23 suite.

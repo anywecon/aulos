@@ -1,6 +1,6 @@
-**Current:** M5 — Aulos 1.1.0 signed and on the S23, **not releasable as built**: background downloads stall (DOGFOOD 1 and 6 fail); fix on local branch `fix/download-slot-leak`, not pushed
-**Next step:** Fiouri: decide 1.1.0 rebuild vs 1.1.1 with `fix/download-slot-leak` (merge it, then `Build-Release.ps1`); then re-run DOGFOOD 1 and 6 on the S23; tag and release after that
-**Last session:** 2026-12-10 — S23: signed 1.1.0 installed over 1.0.0 (data kept); DOGFOOD 2/3/4 pass, 1/6 fail, 5 not run; Maestro 13/14 (m3-remote-controls, Nuclear timing); guard check pass; stall fix verified on API 36 emulator (4/4), Tier 1 green on the branch
+**Current:** M5 — Aulos 1.1.0 rebuild: download stall fixed on main (single DB writer, retried state writes, native timer), CI green; awaiting Fiouri's `Build-Release.ps1`
+**Next step:** Fiouri: `scripts\Build-Release.ps1` for 1.1.0 (VERSION and versionCodes 10020–10023 unchanged); then Claude installs it over the current build on the S23 (data kept), re-runs DOGFOOD 1 and 6 and the full S23 suite; no tag or release until then
+**Last session:** 2026-12-10 — write-path audit (6 writers bypassed the transaction connection; all writes now through it), download state writes retried with backoff, native timer for background holds, m3-remote-controls fixed for Nuclear 1.58; Tier 1 + Tier 2 green (431 tests, prebuild + lint + assembleRelease, Maestro API 36 15/15), CI green
 
 ## M5 — Aulos 1.1.0 (ready for release build, 2026-12-09)
 
@@ -9,7 +9,7 @@
 - **Follow-up:** notification updates at most every 2.5 s with the same Cancel intent: Cancel 12/12 on API 36 (was about 2 in 3). cross-spawn overridden to 7.1.2: `osv-scanner` 0 critical, 0 high.
 - **Open risks:** 10 moderate advisories in dev tooling (glob, minimatch; fixes need major versions).
 - **Device testing (2026-12-10, S23, signed 1.1.0):** install over 1.0.0 kept data; DOGFOOD "1.1.0 background downloads" 2, 3, 4 pass, 1 and 6 fail (stall), 5 not run (no mobile data); Maestro 13/14 (`m3-remote-controls`: Nuclear starts playing on Next before Aulos updates, remote code unchanged since 1.0.0); real-device guard check pass (22 removed, 14 left). Details in SESSIONS.md.
-- **Blocker:** downloads stall in the background on 1.1.0 ("database is locked" on a status write left a transfer slot taken). Fix on local branch `fix/download-slot-leak` (slot freed on a failed start; all `downloads` writes in transactions): unit tests, emulator 4/4. Needs a signed build and DOGFOOD 1 and 6 again before any release.
+- **Blocker fixed (on main, not yet in a signed build):** downloads stalled in the background on the first 1.1.0 build. Every database write now goes through the one transaction connection; download state writes are retried (250 ms, 1 s, 4 s) and never leave a row downloading or a slot taken; holds and retries wait on a native timer (React Native's timers stop in the background). Emulator API 36: background album downloads 2/2 complete, Maestro 15/15. Needs the rebuilt 1.1.0 and DOGFOOD 1 and 6 on the S23.
 
 - **Scope:** `prompts/M5.md`. Housekeeping (Dependabot, Node 24 pin, TLS proxy via the Windows store), background downloads, remote-flow precondition, in-app licence text, 1.1.0 release prep. No release build (owner).
 - **Dropped:** playlist import from the PC. Nuclear's `GET /api/playlists` (`http_api/routes.rs` `get_playlists` → `Playlists.getIndexTree`) returns only the index (id, name, itemCount, totalDurationMs, artwork), and no Jam endpoint returns a playlist's tracks. JSON export/import stays (SPEC Decisions).
