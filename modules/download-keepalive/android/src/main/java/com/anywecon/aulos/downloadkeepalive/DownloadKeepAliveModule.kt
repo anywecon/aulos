@@ -54,6 +54,7 @@ class DownloadKeepAliveModule : Module() {
     }
 
     OnDestroy {
+      handler.removeCallbacksAndMessages(null)
       KeepAlive.detach(onState)
     }
 

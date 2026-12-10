@@ -147,12 +147,20 @@ export const useDownloadsStore = create<DownloadsState>()((set) => {
     async init(db, deps) {
       runtime?.unsubscribe();
       let controller: KeepAliveController | null = null;
-      const delay =
-        deps.delay ??
-        ((ms: number) =>
-          new Promise<void>((resolve) => {
-            setTimeout(resolve, ms);
-          }));
+      const timeout = (ms: number) =>
+        new Promise<void>((resolve) => {
+          setTimeout(resolve, ms);
+        });
+      const delay = async (ms: number): Promise<void> => {
+        if (!deps.delay) return timeout(ms);
+        try {
+          await deps.delay(ms);
+        } catch (error) {
+          // The native timer failed: wait on setTimeout (paused in the background) instead.
+          console.warn('Native delay failed', error);
+          await timeout(ms);
+        }
+      };
       const schedule = (run: () => void, ms: number) => {
         void (async () => {
           await delay(ms);

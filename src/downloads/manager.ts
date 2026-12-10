@@ -1,7 +1,13 @@
 import type { Db } from '@/db/types';
 import { getTracks } from '@/library/queries';
 import { LOCAL_PROVIDER } from '@/library/providers';
-import { isAbortError, NetworkError, ProviderError, RateLimitError } from '@/net/errors';
+import {
+  abortError,
+  isAbortError,
+  NetworkError,
+  ProviderError,
+  RateLimitError,
+} from '@/net/errors';
 import type { NetworkStatus } from '@/net/network';
 import type { DownloadFormat, SourceProvider } from '@/providers/types';
 
@@ -138,6 +144,8 @@ export class DownloadManager {
    * Written again at the start of every pump until they succeed.
    */
   readonly #unsettled = new Map<number, () => Promise<void>>();
+  /** A pump is scheduled to write the unsettled states again. */
+  #settleScheduled = false;
   #pumpChain: Promise<void> = Promise.resolve();
   /** cancelAll() is running: nothing new starts. */
   #cancellingAll = false;
@@ -367,6 +375,8 @@ export class DownloadManager {
     };
 
     try {
+      // A cancel or pause that came during the start write's backoff: stop before transferring.
+      if (controller.signal.aborted) throw abortError();
       const [track] = await getTracks(db, [id]);
       const provider = track ? this.#deps.provider(track.provider) : undefined;
       if (!track || !provider?.download) {
@@ -375,6 +385,7 @@ export class DownloadManager {
       }
       const maxBytes = this.#deps.settings().limitBytes - (await this.#committedBytes(id));
       if (maxBytes <= 0) throw new StorageLimitError(1, Math.max(0, maxBytes));
+      if (controller.signal.aborted) throw abortError();
       const transfer = provider.download(
         track.providerRef,
         `${this.#deps.dir}${row.fileName}`,
@@ -383,31 +394,36 @@ export class DownloadManager {
       );
       started();
       const file = await transfer;
-      await this.#persist(() =>
-        db.transaction(async (tx) => {
+      const completed = transition(current.status, 'complete');
+      const record = async (): Promise<void> => {
+        const recorded = await db.transaction(async (tx) => {
+          // Only a row that still says downloading: a cancel or restart since then wins.
+          const { changes } = await tx.run(
+            `UPDATE downloads SET status = ?, format = ?, bytes_done = ?, bytes_total = ?,
+                                  error = NULL, updated_at = ?
+              WHERE track_id = ? AND status = 'downloading'`,
+            [completed, file.format, file.bytes, file.bytes, now(), id],
+          );
+          if (changes === 0) return false;
           await tx.run('UPDATE tracks SET local_path = ?, file_size = ? WHERE id = ?', [
             file.uri,
             file.bytes,
             id,
           ]);
-          await tx.run(
-            `UPDATE downloads SET status = ?, format = ?, bytes_done = ?, bytes_total = ?,
-                                error = NULL, updated_at = ?
-            WHERE track_id = ?`,
-            [
-              transition(current.status, 'complete'),
-              file.format,
-              file.bytes,
-              file.bytes,
-              now(),
-              id,
-            ],
-          );
-        }),
-      );
+          return true;
+        });
+        if (recorded) this.#deps.onLibraryChange();
+      };
+      try {
+        await this.#persist(record);
+      } catch (error) {
+        // The file is complete and verified: keep trying to record it rather than failing it.
+        console.warn('Download could not be recorded; trying again later', error);
+        this.#unsettled.set(id, record);
+        this.#scheduleSettle();
+      }
       current = { ...current, status: 'completed' };
       this.#failures.delete(id);
-      this.#deps.onLibraryChange();
     } catch (error) {
       const stop = this.#stopping.get(id);
       if (stop === 'cancel') return;
@@ -467,7 +483,10 @@ export class DownloadManager {
     }
   }
 
-  /** Writes again the end states that could not be written, so no row stays downloading. */
+  /**
+   * Writes again the end states that could not be written, so no row stays downloading; while
+   * any still fails, another pump is scheduled.
+   */
   async #settle(): Promise<void> {
     for (const [id, write] of [...this.#unsettled]) {
       try {
@@ -477,6 +496,16 @@ export class DownloadManager {
         // Still failing: kept for the next pump.
       }
     }
+    if (this.#unsettled.size > 0) this.#scheduleSettle();
+  }
+
+  #scheduleSettle() {
+    if (this.#settleScheduled) return;
+    this.#settleScheduled = true;
+    this.#schedule(() => {
+      this.#settleScheduled = false;
+      void this.pump();
+    }, RECONNECT_HOLD_MS);
   }
 
   /**
@@ -509,7 +538,7 @@ export class DownloadManager {
     } catch (error) {
       console.warn('Download state could not be saved; trying again later', error);
       this.#unsettled.set(row.trackId, write);
-      this.#schedule(() => void this.pump(), RECONNECT_HOLD_MS);
+      this.#scheduleSettle();
     }
   }
 
