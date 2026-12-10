@@ -65,8 +65,58 @@ describe('TransactionRunner', () => {
       'tx: BEGIN IMMEDIATE',
       'tx: SELECT 1',
       'tx: COMMIT',
-      'main: INSERT INTO kv VALUES (1)',
+      'tx: BEGIN IMMEDIATE',
+      'tx: INSERT INTO kv VALUES (1)',
+      'tx: COMMIT',
     ]);
+  });
+
+  it('sends every root write through the writer, one at a time, and keeps reads on main', async () => {
+    const log: string[] = [];
+    const runner = new TransactionRunner(async () => fakeConnection('tx', log));
+    const db = new ExpoDb(fakeConnection('main', log), runner);
+    let releaseFirst = () => {};
+    const transaction = db.transaction(async (tx) => {
+      await tx.run('UPDATE downloads SET status = 1');
+      await new Promise<void>((resolve) => {
+        releaseFirst = resolve;
+      });
+    });
+    const write = db.run('UPDATE downloads SET status = 2');
+    const exec = db.exec('DELETE FROM http_cache');
+    const read = db.getAll('SELECT * FROM downloads');
+    await new Promise((resolve) => setImmediate(resolve));
+    // The read is not held back by the open transaction; the writes wait for it.
+    expect(log).toContain('main: SELECT * FROM downloads');
+    expect(log).not.toContain('tx: UPDATE downloads SET status = 2');
+    releaseFirst();
+    await Promise.all([transaction, write, exec, read]);
+    expect(log.filter((line) => line.startsWith('main:'))).toEqual([
+      'main: SELECT * FROM downloads',
+    ]);
+    expect(log.filter((line) => line.startsWith('tx:')).slice(1)).toEqual([
+      'tx: BEGIN IMMEDIATE',
+      'tx: UPDATE downloads SET status = 1',
+      'tx: COMMIT',
+      'tx: BEGIN IMMEDIATE',
+      'tx: UPDATE downloads SET status = 2',
+      'tx: COMMIT',
+      'tx: BEGIN IMMEDIATE',
+      'tx: DELETE FROM http_cache',
+      'tx: COMMIT',
+    ]);
+  });
+
+  it('returns the root write result and rethrows its failure', async () => {
+    const log: string[] = [];
+    const runner = new TransactionRunner(async () => fakeConnection('tx', log, /^boom$/));
+    const db = new ExpoDb(fakeConnection('main', log), runner);
+    await expect(db.run('INSERT INTO kv VALUES (1)')).resolves.toEqual({
+      changes: 1,
+      lastInsertRowId: 1,
+    });
+    await expect(db.run('boom')).rejects.toThrow('failed: boom');
+    expect(log.slice(-2)).toEqual(['tx: boom', 'tx: ROLLBACK']);
   });
 
   it('runs concurrent transactions one after the other', async () => {
