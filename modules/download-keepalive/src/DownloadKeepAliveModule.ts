@@ -16,6 +16,7 @@ declare class DownloadKeepAliveModule extends NativeModule<DownloadKeepAliveEven
   start(options: KeepAliveStartOptions): KeepAliveStartResult;
   update(content: KeepAliveNotification): void;
   stop(): void;
+  delay(ms: number): Promise<void>;
 }
 
 export default requireNativeModule<DownloadKeepAliveModule>('DownloadKeepAlive');

@@ -2,6 +2,7 @@
  * @jest-environment node
  */
 import { openNodeDb, type NodeDb } from '../../../test/node-db';
+import type { Db } from '../../db/types';
 import { migrate } from '../../db/migrate';
 import { MIGRATIONS } from '../../db/migrations';
 import { getTracks, type Track } from '../../library/queries';
@@ -27,6 +28,7 @@ import {
   DEFAULT_DOWNLOAD_SETTINGS,
   DownloadManager,
   RECONNECT_HOLD_MS,
+  STATE_WRITE_BACKOFF_MS,
   type DownloadSettings,
 } from '../manager';
 import { downloadStem, fnv1a64 } from '../names';
@@ -98,6 +100,9 @@ describe('DownloadManager', () => {
   let now: number;
   let removed: string[];
   let scheduled: (() => void)[];
+  let sleeps: number[];
+  /** When set, sleeps wait here until a test releases them. */
+  let heldSleeps: (() => void)[] | null;
   let tracks: Track[];
   let libraryChanges: number;
   let mayRun: boolean;
@@ -142,6 +147,14 @@ describe('DownloadManager', () => {
       schedule: (run) => {
         scheduled.push(run);
       },
+      sleep: (ms) => {
+        sleeps.push(ms);
+        const held = heldSleeps;
+        if (!held) return Promise.resolve();
+        return new Promise<void>((resolve) => {
+          held.push(resolve);
+        });
+      },
       mayRun: () => mayRun,
     });
 
@@ -181,6 +194,8 @@ describe('DownloadManager', () => {
     now = 1_000;
     removed = [];
     scheduled = [];
+    sleeps = [];
+    heldSleeps = null;
     libraryChanges = 0;
     mayRun = true;
     onDownloadStart = () => undefined;
@@ -188,6 +203,41 @@ describe('DownloadManager', () => {
   afterEach(() => db.close());
 
   const ids = () => tracks.map((t) => t.id);
+
+  /**
+   * The next `times` writes whose SQL starts with `prefix` fail as on the device when SQLite
+   * cannot get the write lock (SQLITE_BUSY), in or outside a transaction.
+   */
+  const failWrites = (prefix: string, times: number) => {
+    let left = times;
+    const check = (sql: string) => {
+      if (left === 0 || !sql.trimStart().startsWith(prefix)) return;
+      left -= 1;
+      throw Object.assign(new Error('Error code 5: database is locked'), {
+        code: 'ERR_INTERNAL_SQLITE_ERROR',
+      });
+    };
+    const run = db.run.bind(db);
+    db.run = async (sql, params) => {
+      check(sql);
+      return run(sql, params);
+    };
+    const transaction = db.transaction.bind(db);
+    db.transaction = <T>(fn: (tx: Db) => Promise<T>) =>
+      transaction((tx) =>
+        fn({
+          ...tx,
+          run: async (sql, params) => {
+            check(sql);
+            return tx.run(sql, params);
+          },
+        }),
+      );
+  };
+
+  const START_WRITE = 'UPDATE downloads SET status = ?, error = ?, updated_at';
+  const END_WRITE = 'UPDATE downloads SET status = ?, error = ?, bytes_done';
+  const ATTEMPTS = STATE_WRITE_BACKOFF_MS.length + 1;
 
   it('queues remote tracks only and runs two at a time', async () => {
     const manager = createManager();
@@ -493,6 +543,176 @@ describe('DownloadManager', () => {
       `${ids()[2]}:queued`,
     ]);
   });
+  it('retries a status write that hits SQLITE_BUSY, with backoff, and the transfer runs', async () => {
+    failWrites(START_WRITE, 2);
+    const [id] = ids();
+    const manager = createManager();
+    await manager.enqueue([id ?? 0]);
+    await settle();
+    expect(sleeps).toEqual([250, 1_000]);
+    expect(await statuses()).toEqual([`${id}:downloading`]);
+    const [call] = calls;
+    if (!call) throw new Error('no call');
+    await complete(call);
+    expect(await statuses()).toEqual([`${id}:completed`]);
+  });
+
+  it('a start write that fails every attempt frees the slot, keeps the row queued and starts it later', async () => {
+    // A slot that stayed taken stopped every later download until the app restarted (1.1.0).
+    failWrites(START_WRITE, ATTEMPTS);
+    const [first, second, third] = ids();
+    const manager = createManager();
+    await manager.enqueue(ids());
+    await settle();
+    expect(sleeps).toEqual([...STATE_WRITE_BACKOFF_MS]);
+    expect(calls.map((c) => c.ref)).toEqual(['item-2/track 2.mp3', 'item-3/track 3.mp3']);
+    expect(await statuses()).toEqual([
+      `${first}:queued`,
+      `${second}:downloading`,
+      `${third}:downloading`,
+    ]);
+
+    await complete(calls[0] ?? (undefined as never));
+    expect(calls).toHaveLength(2);
+    now += RECONNECT_HOLD_MS;
+    for (const next of scheduled.splice(0)) next();
+    await settle();
+    expect(calls.map((c) => c.ref)).toContain('item-1/track 1.mp3');
+    for (const call of calls.slice(1)) await complete(call);
+    expect(await statuses()).toEqual(ids().map((id) => `${id}:completed`));
+  });
+
+  it('an end-state write that fails every attempt never leaves the row downloading', async () => {
+    const [first, second, third] = ids();
+    const manager = createManager();
+    await manager.enqueue(ids());
+    await settle();
+    // Every attempt fails, and so does the first write again by the pump that follows.
+    failWrites(END_WRITE, ATTEMPTS + 1);
+    calls[0]?.reject(new NotFoundError('gone'));
+    await settle();
+    // The slot is free (the third track starts) while the row still says downloading.
+    expect(calls.map((c) => c.ref)).toContain('item-3/track 3.mp3');
+    expect(await statuses()).toContain(`${first}:downloading`);
+
+    for (const next of scheduled.splice(0)) next();
+    await settle();
+    expect(await statuses()).toEqual([
+      `${first}:failed`,
+      `${second}:downloading`,
+      `${third}:downloading`,
+    ]);
+
+    // Interrupted transfers whose pause cannot be written end paused too.
+    mayRun = false;
+    failWrites(END_WRITE, 2 * ATTEMPTS);
+    await manager.pauseAll();
+    await settle();
+    for (const next of scheduled.splice(0)) next();
+    await settle();
+    expect(await statuses()).toEqual([`${first}:failed`, `${second}:paused`, `${third}:paused`]);
+  });
+
+  it('keeps writing an unsettled end state again until it succeeds', async () => {
+    const [first] = ids();
+    const manager = createManager();
+    await manager.enqueue([first ?? 0]);
+    await settle();
+    // Every attempt, the pump that follows and the next two scheduled pumps fail.
+    failWrites(END_WRITE, ATTEMPTS + 3);
+    calls[0]?.reject(new NotFoundError('gone'));
+    await settle();
+    for (let round = 0; round < 2; round += 1) {
+      expect(scheduled).toHaveLength(1);
+      for (const next of scheduled.splice(0)) next();
+      await settle();
+      expect(await statuses()).toEqual([`${first}:downloading`]);
+    }
+    for (const next of scheduled.splice(0)) next();
+    await settle();
+    expect(await statuses()).toEqual([`${first}:failed`]);
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it('a cancel during the start backoff stops the download before its transfer', async () => {
+    heldSleeps = [];
+    failWrites(START_WRITE, 1);
+    const [id] = ids();
+    const manager = createManager();
+    const enqueued = manager.enqueue([id ?? 0]);
+    await settle();
+    expect(sleeps).toEqual([250]);
+    const cancelled = manager.cancel(id ?? 0);
+    await settle();
+    for (const release of heldSleeps.splice(0)) release();
+    await Promise.all([enqueued, cancelled]);
+    await settle();
+    expect(calls).toHaveLength(0);
+    expect(await statuses()).toEqual([]);
+  });
+
+  it('a pause during the start backoff leaves the download paused, not transferring', async () => {
+    heldSleeps = [];
+    failWrites(START_WRITE, 1);
+    const [id] = ids();
+    const manager = createManager();
+    const enqueued = manager.enqueue([id ?? 0]);
+    await settle();
+    mayRun = false;
+    const paused = manager.pauseAll();
+    await settle();
+    for (const release of heldSleeps.splice(0)) release();
+    await Promise.all([enqueued, paused]);
+    await settle();
+    expect(calls).toHaveLength(0);
+    expect(await statuses()).toEqual([`${id}:paused`]);
+  });
+
+  it('a verified file whose completion cannot be written is recorded later, not failed', async () => {
+    const [id] = ids();
+    const manager = createManager();
+    await manager.enqueue([id ?? 0]);
+    await settle();
+    failWrites('UPDATE downloads SET status = ?, format = ?', ATTEMPTS + 1);
+    await complete(calls[0] ?? (undefined as never));
+    expect(await statuses()).toEqual([`${id}:downloading`]);
+    expect(libraryChanges).toBe(0);
+    for (const next of scheduled.splice(0)) next();
+    await settle();
+    expect(await statuses()).toEqual([`${id}:completed`]);
+    expect(libraryChanges).toBe(1);
+    const [track] = await getTracks(db, [id ?? 0]);
+    expect(track?.localPath).toMatch(/\.mp3$/);
+  });
+
+  it('a cancel drops an unsettled end state', async () => {
+    const [id] = ids();
+    const manager = createManager();
+    await manager.enqueue([id ?? 0]);
+    await settle();
+    failWrites(END_WRITE, ATTEMPTS + 1);
+    calls[0]?.reject(new NotFoundError('gone'));
+    await settle();
+    await manager.cancel(id ?? 0);
+    for (const next of scheduled.splice(0)) next();
+    await settle();
+    expect(await statuses()).toEqual([]);
+    expect(scheduled).toHaveLength(0);
+  });
+
+  it('retries the completion transaction when it hits SQLITE_BUSY', async () => {
+    const [id] = ids();
+    const manager = createManager();
+    await manager.enqueue([id ?? 0]);
+    await settle();
+    failWrites('UPDATE tracks SET local_path', 1);
+    await complete(calls[0] ?? (undefined as never));
+    expect(sleeps).toEqual([250]);
+    expect(await statuses()).toEqual([`${id}:completed`]);
+    const [track] = await getTracks(db, [id ?? 0]);
+    expect(track?.localPath).toMatch(/\.mp3$/);
+  });
+
   it('cancelAll cancels queued, paused and running downloads; completed and failed ones stay', async () => {
     const more = await storeTracks(db, [remote(4), remote(5), remote(6)], 1);
     const [t1, t2, t3] = ids();

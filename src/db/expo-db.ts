@@ -22,8 +22,11 @@ export type Connection = Pick<
 >;
 
 /**
- * Runs transactions one at a time on a dedicated connection, so queries on the main connection
- * never interleave with them. expo-sqlite's withExclusiveTransactionAsync also uses a separate
+ * The single writer: runs transactions, and every write made outside one, one at a time on a
+ * dedicated connection, so two connections never compete for SQLite's write lock (a plain write
+ * on the main connection failed at once with "database is locked" while a transaction wrote,
+ * even with the busy timeout). Reads stay on the main connection; in WAL mode they never block
+ * and are never blocked by the writer. expo-sqlite's withExclusiveTransactionAsync also uses a separate
  * connection, but opens a new one without our pragmas: foreign keys were off inside every
  * transaction (no ON DELETE CASCADE when a scan removed tracks), and a competing write failed
  * with "database is locked" instead of waiting.
@@ -89,7 +92,10 @@ export class TransactionRunner {
   }
 }
 
-/** `transactions` is null on a transaction's own handle: nested calls join that transaction. */
+/**
+ * `transactions` is null on a transaction's own handle: its queries run in that transaction and
+ * nested calls join it. On the root handle, `exec` and `run` go through the single writer.
+ */
 export class ExpoDb implements Db {
   readonly #conn: Connection;
   readonly #transactions: TransactionRunner | null;
@@ -100,10 +106,15 @@ export class ExpoDb implements Db {
   }
 
   async exec(sql: string): Promise<void> {
+    if (this.#transactions) {
+      await this.#transactions.run((tx) => tx.exec(sql));
+      return;
+    }
     await this.#conn.execAsync(sql);
   }
 
   async run(sql: string, params: SqlParams = []): Promise<RunResult> {
+    if (this.#transactions) return this.#transactions.run((tx) => tx.run(sql, params));
     const result = await this.#conn.runAsync(sql, [...params]);
     return { changes: result.changes, lastInsertRowId: result.lastInsertRowId };
   }
