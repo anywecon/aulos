@@ -1,4 +1,4 @@
-import type { Db } from '@/db/types';
+import type { Db, SqlParams } from '@/db/types';
 import { getTracks } from '@/library/queries';
 import { LOCAL_PROVIDER } from '@/library/providers';
 import { isAbortError, NetworkError, ProviderError, RateLimitError } from '@/net/errors';
@@ -133,7 +133,7 @@ export class DownloadManager {
 
   /** After an app start: transfers that were running when the app stopped become paused. */
   async start(): Promise<void> {
-    await this.#deps.db.run(
+    await this.#write(
       `UPDATE downloads SET status = 'paused', updated_at = ? WHERE status = 'downloading'`,
       [this.#deps.now()],
     );
@@ -170,7 +170,7 @@ export class DownloadManager {
       }
       if (existing) continue;
       const time = now();
-      await db.run(
+      await this.#write(
         `INSERT INTO downloads (track_id, status, format, file_name, created_at, updated_at)
          VALUES (?, 'queued', ?, ?, ?, ?)`,
         [track.id, settings().format, downloadStem(track.provider, track.providerRef), time, time],
@@ -205,7 +205,7 @@ export class DownloadManager {
     const after = await this.#row(trackId);
     if (after?.status === 'completed') return;
     this.#deletePartials(row.fileName);
-    await this.#deps.db.run('DELETE FROM downloads WHERE track_id = ?', [trackId]);
+    await this.#write('DELETE FROM downloads WHERE track_id = ?', [trackId]);
     this.#deps.onChange();
     await this.pump();
   }
@@ -317,9 +317,8 @@ export class DownloadManager {
       current = { ...row, status: transition(row.status, resuming ? 'resume' : 'start') };
       await this.#setStatus(row, current.status, { error: null });
     } catch (error) {
-      // The row keeps its status (a write can fail with "database is locked" after the busy
-      // timeout). Free the slot and try the row again after a hold: a slot left taken stopped
-      // every later download until the app restarted.
+      // The row keeps its status. Free the slot and try the row again after a hold: a slot left
+      // taken stopped every later download until the app restarted.
       console.warn('Download could not start; trying again later', error);
       this.#active.delete(id);
       this.#stopping.delete(id);
@@ -341,7 +340,7 @@ export class DownloadManager {
       if (time - lastWrite < PROGRESS_WRITE_MS) return;
       lastWrite = time;
       // Progress is written again on the next update and at the end; a failed write is harmless.
-      db.run('UPDATE downloads SET bytes_done = ?, bytes_total = ? WHERE track_id = ?', [
+      this.#write('UPDATE downloads SET bytes_done = ?, bytes_total = ? WHERE track_id = ?', [
         done,
         total,
         id,
@@ -419,7 +418,7 @@ export class DownloadManager {
     event: 'interrupt' | 'fail',
     fields: { error?: DownloadErrorCode; bytesDone?: number; bytesTotal?: number | null },
   ): Promise<void> {
-    await this.#deps.db.run(
+    await this.#write(
       `UPDATE downloads SET status = ?, error = ?, bytes_done = ?, bytes_total = ?, updated_at = ?
         WHERE track_id = ?`,
       [
@@ -470,9 +469,20 @@ export class DownloadManager {
     status: DownloadStatus,
     fields: { error: DownloadErrorCode | null },
   ): Promise<void> {
-    await this.#deps.db.run(
+    await this.#write(
       'UPDATE downloads SET status = ?, error = ?, updated_at = ? WHERE track_id = ?',
       [status, fields.error, this.#deps.now(), row.trackId],
     );
+  }
+
+  /**
+   * Every write to the downloads table goes through a transaction: on the device transactions
+   * run one at a time on their own connection and BEGIN IMMEDIATE waits for the write lock. A
+   * plain write on the shared connection failed at once with "database is locked" while a
+   * completion's transaction was writing (most likely a read on the same connection held an
+   * older snapshot, where the busy timeout does not apply), and the download stayed queued.
+   */
+  #write(sql: string, params: SqlParams): Promise<unknown> {
+    return this.#deps.db.transaction((tx) => tx.run(sql, params));
   }
 }

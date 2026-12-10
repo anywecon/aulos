@@ -493,6 +493,42 @@ describe('DownloadManager', () => {
       `${ids()[2]}:queued`,
     ]);
   });
+  it('writes the downloads table only inside transactions', async () => {
+    // On the device a plain write on the shared connection failed with "database is locked"
+    // while another transaction wrote; transactions wait for the write lock instead.
+    let depth = 0;
+    const outside: string[] = [];
+    const run = db.run.bind(db);
+    const transaction = db.transaction.bind(db);
+    db.transaction = async (fn) => {
+      depth += 1;
+      try {
+        return await transaction(fn);
+      } finally {
+        depth -= 1;
+      }
+    };
+    db.run = async (sql, params) => {
+      if (depth === 0 && /^\s*(INSERT INTO|UPDATE|DELETE FROM) downloads/.test(sql))
+        outside.push(sql);
+      return run(sql, params);
+    };
+    const manager = createManager();
+    await manager.start();
+    await manager.enqueue(ids());
+    calls[0]?.progress({ bytesDone: 10, bytesTotal: 1000 });
+    now += 5_000;
+    calls[0]?.progress({ bytesDone: 20, bytesTotal: 1000 });
+    await complete(calls[0] ?? (undefined as never));
+    calls[1]?.reject(new NotFoundError('gone'));
+    await settle();
+    await manager.retry(ids()[1] ?? 0);
+    await manager.cancel(ids()[2] ?? 0);
+    await manager.pauseAll();
+    await settle();
+    expect(outside).toEqual([]);
+  });
+
   it('a failed status write before a transfer frees its slot and tries the row again later', async () => {
     // On the device a write can fail ("database is locked" after the busy timeout); a slot that
     // stayed taken stopped every later download until the app restarted.
