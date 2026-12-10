@@ -115,3 +115,18 @@ plays during the checks. Note the time and result of each.
    background.
 6. **Notification permission (Android 13+):** on a fresh install, the first download asks to
    allow notifications. Refuse: downloads still run and finish in the background.
+
+**Results, S23, signed 1.1.0 (versionCode 10022) installed over 1.0.0, 2026-12-10:**
+
+| Check                      | Result                                                                                                                                                                           |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Screen off              | **Fail.** 27-track album, screen off 10 min: the notification stayed at "Downloading 18 tracks", 0 %, job running, nothing advanced. Force stop and reopen finished the album.   |
+| 2. Offline playback        | Pass. Airplane mode on, a finished track played; Wi-Fi back on the same network in about 8 s.                                                                                    |
+| 3. Cancel                  | Pass, first tap: notification and job gone, nothing in progress, finished downloads kept.                                                                                        |
+| 4. Force-stop resume       | Pass: the stalled queue finished within seconds of reopening.                                                                                                                    |
+| 5. Wi-Fi only              | Not run (no mobile data). Wi-Fi-only logic stays covered by unit tests.                                                                                                          |
+| 6. Notification permission | **Fail (partial).** The prompt came with the first download and was refused; the job ran in the background without a notification, as expected, but the queue stalled at 5 of 9. |
+
+Checks 1 and 6 fail for one cause: a download whose start write hit "database is locked" kept its
+transfer slot, and after two such failures nothing started until the app restarted. Fixed on the
+local branch `fix/download-slot-leak` (not in 1.1.0); re-run 1 and 6 on the build that carries it.

@@ -1,6 +1,6 @@
-**Current:** M5 — Aulos 1.1.0 ready for the release build (code, docs and release prep on main; not built or tagged)
-**Next step:** Fiouri: `scripts\Build-Release.ps1` for 1.1.0; then the S23 checks in DOGFOOD.md "1.1.0 background downloads" with the signed arm64 APK installed over 1.0.0 (Claude has the go-ahead), then tag and release; after that M6 iOS
-**Last session:** 2026-12-09 — M5 follow-up: notification updates every 2.5 s (Cancel 12/12 on API 36), cross-spawn 7.1.2 override (osv 0 critical/high); Tier 1, Gradle lint/assembleRelease green; Maestro API 36 14/15 + m2 passed with a longer wait (archive.org slow); S23 not updated (debug key ≠ release key)
+**Current:** M5 — Aulos 1.1.0 signed and on the S23, **not releasable as built**: background downloads stall (DOGFOOD 1 and 6 fail); fix on local branch `fix/download-slot-leak`, not pushed
+**Next step:** Fiouri: decide 1.1.0 rebuild vs 1.1.1 with `fix/download-slot-leak` (merge it, then `Build-Release.ps1`); then re-run DOGFOOD 1 and 6 on the S23; tag and release after that
+**Last session:** 2026-12-10 — S23: signed 1.1.0 installed over 1.0.0 (data kept); DOGFOOD 2/3/4 pass, 1/6 fail, 5 not run; Maestro 13/14 (m3-remote-controls, Nuclear timing); guard check pass; stall fix verified on API 36 emulator (4/4), Tier 1 green on the branch
 
 ## M5 — Aulos 1.1.0 (ready for release build, 2026-12-09)
 
@@ -8,7 +8,8 @@
 - **Verified:** typecheck, lint, 418 tests, prettier, privacy check, expo-doctor 20/20, `gradlew lint assembleRelease` (unsigned). Maestro 15/15 on API 31 (FGS) and API 36 (UIDT), release x86_64 signed with the debug key. Background downloads finished with the app on the home screen on both emulators; Cancel from the notification cancels and deletes partial files. Details in SESSIONS.md.
 - **Follow-up:** notification updates at most every 2.5 s with the same Cancel intent: Cancel 12/12 on API 36 (was about 2 in 3). cross-spawn overridden to 7.1.2: `osv-scanner` 0 critical, 0 high.
 - **Open risks:** 10 moderate advisories in dev tooling (glob, minimatch; fixes need major versions).
-- **Device testing:** S23 checks not run: a debug-key build cannot update the release-signed 1.0.0 without uninstalling (data loss). They need the signed 1.1.0 from `Build-Release.ps1`: DOGFOOD.md "1.1.0 background downloads" 1–6.
+- **Device testing (2026-12-10, S23, signed 1.1.0):** install over 1.0.0 kept data; DOGFOOD "1.1.0 background downloads" 2, 3, 4 pass, 1 and 6 fail (stall), 5 not run (no mobile data); Maestro 13/14 (`m3-remote-controls`: Nuclear starts playing on Next before Aulos updates, remote code unchanged since 1.0.0); real-device guard check pass (22 removed, 14 left). Details in SESSIONS.md.
+- **Blocker:** downloads stall in the background on 1.1.0 ("database is locked" on a status write left a transfer slot taken). Fix on local branch `fix/download-slot-leak` (slot freed on a failed start; all `downloads` writes in transactions): unit tests, emulator 4/4. Needs a signed build and DOGFOOD 1 and 6 again before any release.
 
 - **Scope:** `prompts/M5.md`. Housekeeping (Dependabot, Node 24 pin, TLS proxy via the Windows store), background downloads, remote-flow precondition, in-app licence text, 1.1.0 release prep. No release build (owner).
 - **Dropped:** playlist import from the PC. Nuclear's `GET /api/playlists` (`http_api/routes.rs` `get_playlists` → `Playlists.getIndexTree`) returns only the index (id, name, itemCount, totalDurationMs, artwork), and no Jam endpoint returns a playlist's tracks. JSON export/import stays (SPEC Decisions).
