@@ -149,6 +149,29 @@ function goTo(index: number) {
   emit('playback');
 }
 
+/** How long the mock "loads" a track after Next before it plays. */
+const NEXT_LOAD_MS = 800;
+let nextLoads = 0;
+let loadingUntil = 0;
+const loadingNext = () => state.status === 'stopped' && Date.now() < loadingUntil;
+
+/**
+ * Next as Nuclear 1.58 does it, also from paused: the player reports stopped (seek 0) while it
+ * loads the new track, then plays it. A play/pause tap in between toggles the loading player.
+ */
+function playNext(index: number) {
+  state.status = 'stopped';
+  goTo(index);
+  nextLoads += 1;
+  loadingUntil = Date.now() + NEXT_LOAD_MS;
+  const load = nextLoads;
+  setTimeout(() => {
+    if (load !== nextLoads || state.status !== 'stopped') return;
+    state.status = 'playing';
+    emit('playback');
+  }, NEXT_LOAD_MS);
+}
+
 setInterval(() => {
   if (state.status !== 'playing') return;
   state.seek += 1;
@@ -253,12 +276,14 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
       return send(res, 200);
     case '/api/playback/toggle':
       requireQueue('Playback.toggle');
-      state.status = state.status === 'playing' ? 'paused' : 'playing';
+      // While Next loads (reported stopped), a toggle pauses the loading player, as on Nuclear.
+      state.status = state.status === 'playing' || loadingNext() ? 'paused' : 'playing';
+      nextLoads += 1;
       emit('playback');
       return send(res, 200);
     case '/api/playback/next':
       requireQueue('Queue.goToNext');
-      goTo(state.currentIndex + 1 < state.items.length ? state.currentIndex + 1 : 0);
+      playNext(state.currentIndex + 1 < state.items.length ? state.currentIndex + 1 : 0);
       return send(res, 200);
     case '/api/playback/previous':
       requireQueue('Queue.goToPrevious');

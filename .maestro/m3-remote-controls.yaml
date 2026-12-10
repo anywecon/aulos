@@ -84,9 +84,16 @@ appId: com.anywecon.aulos
                 id: 'pc-title'
 - assertTrue: ${maestro.copiedText !== output.before}
 
-# Seek to 60 %. A real PC needs time to load the new track: a seek sent while it is still
-# loading is dropped. Wait until it plays (Pause shown) with a known duration and a position
-# that has started to move. Next on the last track stops the PC: start it again.
+# Act on the PC's actual state after Next. Nuclear 1.58 plays the new track after Next, also
+# from paused, but first reports the player stopped while it loads (Play shown for a moment): a
+# tap then toggles the loading player to paused. Give the PC a few seconds to show Pause on its
+# own, and start it only if it still shows Play (a PC that stays paused or stopped).
+- extendedWaitUntil:
+    visible:
+      id: 'pc-play-pause'
+      text: 'Pause'
+    timeout: 5000
+    optional: true
 - runFlow:
     when:
       visible:
@@ -95,6 +102,10 @@ appId: com.anywecon.aulos
     commands:
       - tapOn:
           id: 'pc-play-pause'
+
+# Seek to 60 %. A real PC needs time to load the new track: a seek sent while it is still
+# loading is dropped. Wait until it plays (Pause shown) with a known duration and a position
+# that has started to move.
 - extendedWaitUntil:
     visible:
       id: 'pc-play-pause'
