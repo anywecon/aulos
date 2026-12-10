@@ -198,7 +198,9 @@ describe('downloads store with the background keep-alive', () => {
 
   it('holds and retries wait on the injected timer, which also runs in the background', async () => {
     const delays: number[] = [];
-    jest.spyOn(provider, 'download').mockRejectedValue(new NetworkError('connection dropped'));
+    const download = jest
+      .spyOn(provider, 'download')
+      .mockRejectedValue(new NetworkError('connection dropped'));
     await useDownloadsStore.getState().init(db, {
       provider: (id) => (id === 'archive' ? provider : undefined),
       files,
@@ -214,7 +216,7 @@ describe('downloads store with the background keep-alive', () => {
     await useDownloadsStore.getState().enqueue([ids[0] ?? 0]);
     await settle();
     expect(delays).toContain(RECONNECT_HOLD_MS);
-    jest.mocked(provider.download).mockRestore();
+    download.mockRestore();
   });
 
   it('Cancel in the notification cancels everything and stops the keep-alive', async () => {
