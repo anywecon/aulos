@@ -493,6 +493,45 @@ describe('DownloadManager', () => {
       `${ids()[2]}:queued`,
     ]);
   });
+  it('a failed status write before a transfer frees its slot and tries the row again later', async () => {
+    // On the device a write can fail ("database is locked" after the busy timeout); a slot that
+    // stayed taken stopped every later download until the app restarted.
+    let failures = 2;
+    const run = db.run.bind(db);
+    db.run = async (sql, params) => {
+      if (
+        failures > 0 &&
+        sql.startsWith('UPDATE downloads SET status = ?, error = ?, updated_at')
+      ) {
+        failures -= 1;
+        throw new Error('database is locked');
+      }
+      return run(sql, params);
+    };
+    const manager = createManager();
+    await manager.enqueue(ids());
+    await settle();
+    // The two rows whose write failed stay queued and are held; the third one starts.
+    expect(calls.map((c) => c.ref)).toEqual(['item-3/track 3.mp3']);
+    expect(await statuses()).toEqual([
+      `${ids()[0]}:queued`,
+      `${ids()[1]}:queued`,
+      `${ids()[2]}:downloading`,
+    ]);
+
+    now += RECONNECT_HOLD_MS;
+    for (const next of scheduled.splice(0)) next();
+    await settle();
+    expect(calls.map((c) => c.ref)).toEqual(['item-3/track 3.mp3', 'item-1/track 1.mp3']);
+    const [third, first] = calls;
+    if (!third || !first) throw new Error('no calls');
+    await complete(third);
+    expect(calls).toHaveLength(3);
+    await complete(first);
+    await complete(calls[2] ?? first);
+    expect(await statuses()).toEqual(ids().map((id) => `${id}:completed`));
+  });
+
   it('cancelAll cancels queued, paused and running downloads; completed and failed ones stay', async () => {
     const more = await storeTracks(db, [remote(4), remote(5), remote(6)], 1);
     const [t1, t2, t3] = ids();

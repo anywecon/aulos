@@ -312,11 +312,22 @@ export class DownloadManager {
     const { db, now } = this.#deps;
     const id = row.trackId;
     const resuming = row.status === 'paused';
-    let current: DownloadRow = {
-      ...row,
-      status: transition(row.status, resuming ? 'resume' : 'start'),
-    };
-    await this.#setStatus(row, current.status, { error: null });
+    let current: DownloadRow;
+    try {
+      current = { ...row, status: transition(row.status, resuming ? 'resume' : 'start') };
+      await this.#setStatus(row, current.status, { error: null });
+    } catch (error) {
+      // The row keeps its status (a write can fail with "database is locked" after the busy
+      // timeout). Free the slot and try the row again after a hold: a slot left taken stopped
+      // every later download until the app restarted.
+      console.warn('Download could not start; trying again later', error);
+      this.#active.delete(id);
+      this.#stopping.delete(id);
+      this.#hold(id);
+      this.#deps.onChange();
+      void this.pump();
+      return;
+    }
     this.#deps.onChange();
 
     let bytesDone = row.bytesDone;
@@ -329,11 +340,12 @@ export class DownloadManager {
       const time = now();
       if (time - lastWrite < PROGRESS_WRITE_MS) return;
       lastWrite = time;
-      void db.run('UPDATE downloads SET bytes_done = ?, bytes_total = ? WHERE track_id = ?', [
+      // Progress is written again on the next update and at the end; a failed write is harmless.
+      db.run('UPDATE downloads SET bytes_done = ?, bytes_total = ? WHERE track_id = ?', [
         done,
         total,
         id,
-      ]);
+      ]).catch(() => undefined);
     };
 
     try {
