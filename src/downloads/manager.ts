@@ -154,14 +154,63 @@ export class DownloadManager {
     this.#deps = deps;
   }
 
-  /** After an app start: transfers that were running when the app stopped become paused. */
+  /**
+   * After an app start: transfers that were running when the app stopped become paused. A
+   * transfer this process already started (a network change can pump before start() runs) keeps
+   * its row, or its completion would find no downloading row to record.
+   */
   async start(): Promise<void> {
+    const active = [...this.#active.keys()];
+    const skip =
+      active.length > 0 ? `AND track_id NOT IN (${active.map(() => '?').join(',')})` : '';
     await this.#deps.db.run(
-      `UPDATE downloads SET status = 'paused', updated_at = ? WHERE status = 'downloading'`,
-      [this.#deps.now()],
+      `UPDATE downloads SET status = 'paused', updated_at = ? WHERE status = 'downloading' ${skip}`,
+      [this.#deps.now(), ...active],
     );
     this.#deps.onChange();
     await this.pump();
+  }
+
+  /**
+   * Completed downloads whose file is gone are removed: the track loses its local path, streams
+   * again and can be downloaded again. This happens after an Auto Backup restore, which brings
+   * back the database but not files/downloads (the backup rules exclude it). Runs before the
+   * list is first shown; returns how many were removed.
+   */
+  async dropMissingFiles(): Promise<number> {
+    const { db, files } = this.#deps;
+    const rows = await db.getAll<{ trackId: number; localPath: string | null }>(
+      `SELECT d.track_id AS trackId, t.local_path AS localPath
+         FROM downloads d JOIN tracks t ON t.id = d.track_id
+        WHERE d.status = 'completed'`,
+    );
+    const fileMissing = (uri: string): boolean => {
+      try {
+        return files.size(uri) === null;
+      } catch (error) {
+        // Not readable as a file URI: keep the download rather than delete a good one.
+        console.warn('Download file check failed', error);
+        return false;
+      }
+    };
+    const missing = rows
+      .filter((row) => row.localPath === null || fileMissing(row.localPath))
+      .map((row) => row.trackId);
+    if (missing.length === 0) return 0;
+    await db.transaction(async (tx) => {
+      for (const trackId of missing) {
+        await tx.run('UPDATE tracks SET local_path = NULL, file_size = NULL WHERE id = ?', [
+          trackId,
+        ]);
+        await tx.run(`DELETE FROM downloads WHERE track_id = ? AND status = 'completed'`, [
+          trackId,
+        ]);
+      }
+    });
+    console.info(`Aulos downloads: ${missing.length} completed downloads without a file removed`);
+    this.#deps.onChange();
+    this.#deps.onLibraryChange();
+    return missing.length;
   }
 
   async list(): Promise<DownloadRow[]> {
