@@ -78,6 +78,13 @@ cannot run the script.
    It runs `npm ci`, typecheck, lint, the unit tests and `scripts/check-privacy.ps1`, then
    `npm run android:prebuild`, then asks for the keystore password and the key password (Enter
    reuses the keystore password) and runs `gradlew --no-daemon lint assembleRelease` with them.
+   The keystore password is checked with `keytool -list -storepass:env` as soon as it is typed
+   (the password goes only into keytool's environment): a wrong one is asked again, up to three
+   tries, before Gradle starts. The keystore file and `keytool` (`JAVA_HOME`) are checked before
+   the gate, and Gradle gets the checked file as `-PAULOS_STORE_FILE`. This needs
+   `AULOS_STORE_FILE` in the environment (the script sets it for the default path); with the
+   path only as a Gradle property the check is skipped with a warning. Tests:
+   `Invoke-Pester .\Tools\Signing.Tests.ps1` (throwaway keystores, no real password).
    No Gradle or Kotlin daemon outlives the build. Last, it runs `scripts/release-apks.ps1`.
 
 3. `scripts/release-apks.ps1` (also runnable on its own, it needs no password) checks, for every
