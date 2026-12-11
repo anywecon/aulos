@@ -14,6 +14,11 @@ All notable changes to Aulos are documented here. The format follows
 - Saving a favourite, the listening history, a playlist change or a setting could fail with
   "database is locked" while a library scan or a download wrote at the same moment. All database
   writes now wait for each other.
+- Android's backup left Aulos out entirely once downloads passed about 25 MB, so settings,
+  playlists, favourites and history were not backed up, and the backup could close the app.
+  Downloads are now excluded from backup and from transfers to a new phone (Android 7 and later);
+  the library database is still backed up. After a restore, downloads whose files did not come
+  along are removed from the list and their tracks stream again until you download them again.
 
 ### Added
 
