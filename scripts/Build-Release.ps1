@@ -7,7 +7,8 @@
 .DESCRIPTION
   1. Gate: npm ci, typecheck, lint, unit tests and scripts/check-privacy.ps1.
   2. npm run android:prebuild (regenerates android/).
-  3. Prompts for the keystore and key passwords (Tools/Signing.psm1) and runs
+  3. Prompts for the keystore and key passwords (Tools/Signing.psm1; the keystore password is
+     checked with `keytool -list -storepass:env` right after it is typed) and runs
      `gradlew --no-daemon lint assembleRelease` with them as the process-scoped environment
      variables AULOS_STORE_PASSWORD and AULOS_KEY_PASSWORD. They are removed when Gradle exits;
      nothing is written to disk. Press Enter at the key prompt to reuse the keystore password
@@ -81,6 +82,24 @@ foreach ($name in $runEnv.Keys) {
 
 Push-Location $root
 try {
+  # The keystore password is checked with keytool as soon as it is typed, so a wrong one is
+  # asked again there instead of failing after the Gradle build. The keystore and keytool are
+  # checked now, before the gate. Gradle gets the checked path as -PAULOS_STORE_FILE (a Gradle
+  # property wins over the environment), so it signs with the keystore that was checked.
+  # Without AULOS_STORE_FILE in the environment the path is unknown here and Gradle reports a
+  # wrong password at the end.
+  $keystoreCheck = @{}
+  $storeFileProperty = @()
+  if ($env:AULOS_STORE_FILE) {
+    $storeFile = Resolve-KeystorePath -KeystorePath $env:AULOS_STORE_FILE
+    $null = Get-KeytoolPath
+    $keystoreCheck['KeystorePath'] = $storeFile
+    $storeFileProperty = @("-PAULOS_STORE_FILE=$storeFile")
+  }
+  else {
+    Write-Warning 'AULOS_STORE_FILE is not set: the keystore password is not checked before the build.'
+  }
+
   Invoke-Step 'npm ci' { npm.cmd ci }
   Invoke-Step 'typecheck' { npm.cmd run typecheck }
   Invoke-Step 'lint' { npm.cmd run lint }
@@ -90,7 +109,7 @@ try {
 
   Push-Location (Join-Path $root 'android')
   try {
-    Use-SigningSecrets -Map ([ordered]@{
+    Use-SigningSecrets @keystoreCheck -Map ([ordered]@{
         AULOS_STORE_PASSWORD = 'Aulos keystore password'
         AULOS_KEY_PASSWORD   = 'Aulos key password (Enter = same as keystore)'
       }) -ScriptBlock {
@@ -99,7 +118,7 @@ try {
       # Kotlin daemon (in-process compilation runs out of Metaspace). Without the configuration
       # cache the signing values are never serialized to disk.
       Invoke-Step 'gradlew lint assembleRelease' {
-        .\gradlew.bat --no-daemon --no-configuration-cache '-Pkotlin.compiler.execution.strategy=out-of-process' lint assembleRelease
+        .\gradlew.bat --no-daemon --no-configuration-cache '-Pkotlin.compiler.execution.strategy=out-of-process' lint assembleRelease @storeFileProperty
       }
     }
   }
