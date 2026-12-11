@@ -131,3 +131,21 @@ Checks 1 and 6 fail for one cause: a download whose start write hit "database is
 transfer slot, and after two such failures nothing started until the app restarted. Fixed on main
 (merge 020de65, single database writer, retried state writes, native timer for holds); re-run 1
 and 6 on the rebuilt 1.1.0, then the full S23 suite.
+
+**Results, S23, rebuilt signed 1.1.0 (versionCode 10022, same certificate) installed over the
+first 1.1.0 build with data kept, 2026-12-11:**
+
+| Check                      | Result                                                                                                                                                                                             |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Screen off              | Pass. 20-track album, home screen, screen off 02:15:56–02:25:12: "Downloading 20 tracks" with progress (46 % at screen off); the job finished at 02:16:45, Downloads 20 of 20 completed, no error. |
+| 6. Notification permission | Pass. Prompt refused (second refusal: "don't ask again"), 28-track album, home screen, screen off 01:38–01:49: no notification, the job finished at 01:38:50, 28 of 28 completed.                  |
+
+After both: 49 downloads completed (one earlier single track, 28, 20), none waiting, paused or
+failed; no Aulos crash.
+
+**Found on the way, open:** at 02:00 the phone's scheduled Google backup ran a full-data backup
+of Aulos, which failed the pre-flight size check (86 MB, quota exceeded: downloads count towards
+Auto Backup's 25 MB) and the system killed the app while it was in the foreground (02:05:50, no
+crash entry). With downloads over about 25 MB, Aulos's settings, playlists and favourites are not
+backed up at all. Fix: exclude `files/downloads` (and the HTTP cache) from backup via backup
+rules in a config plugin.
