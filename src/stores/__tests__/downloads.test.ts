@@ -10,6 +10,7 @@ import { openNodeDb, type NodeDb } from '../../../test/node-db';
 import { migrate } from '../../db/migrate';
 import { MIGRATIONS } from '../../db/migrations';
 import { RECONNECT_HOLD_MS } from '../../downloads/manager';
+import { getTracks } from '../../library/queries';
 import type { FileOps } from '../../downloads/transfer';
 import { NetworkError } from '../../net/errors';
 import { storeTracks } from '../../providers/store';
@@ -230,6 +231,31 @@ describe('downloads store with the background keep-alive', () => {
     expect(useDownloadsStore.getState().items).toEqual([]);
     expect(stops).toBe(2);
     expect(started).toHaveLength(1);
+  });
+
+  it('init drops completed downloads whose file is gone before the list is first shown', async () => {
+    await db.run(
+      `INSERT INTO downloads (track_id, status, format, file_name, bytes_done, created_at, updated_at)
+       VALUES (?, 'completed', 'mp3', 'restored', 1000, 1, 1)`,
+      [ids[0] ?? 0],
+    );
+    await db.run('UPDATE tracks SET local_path = ?, file_size = 1000 WHERE id = ?', [
+      'file:///data/files/downloads/restored.mp3',
+      ids[0] ?? 0,
+    ]);
+    const info = jest.spyOn(console, 'info').mockImplementation(() => undefined);
+    const seen: number[] = [];
+    const unsubscribe = useDownloadsStore.subscribe((state) => seen.push(state.items.length));
+    try {
+      await init();
+    } finally {
+      unsubscribe();
+      info.mockRestore();
+    }
+    expect(seen.every((n) => n === 0)).toBe(true);
+    expect(useDownloadsStore.getState()).toMatchObject({ ready: true, items: [], usedBytes: 0 });
+    const [track] = await getTracks(db, [ids[0] ?? 0]);
+    expect(track?.localPath).toBeNull();
   });
 
   it('a second init drops the first one’s subscriptions', async () => {

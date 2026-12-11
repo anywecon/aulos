@@ -90,6 +90,67 @@ const withNetworkSecurityConfig: ConfigPlugin = (config) =>
     },
   );
 
+/**
+ * Auto Backup keeps the database (playlists, favourites, history, settings: files/SQLite) and
+ * leaves out downloads, which the app can fetch again. With downloads included the backup grew
+ * past Auto Backup's 25 MB quota, so nothing of Aulos was backed up and the scheduled backup
+ * killed the app. The HTTP cache needs no rule: getCacheDir() is never backed up and the
+ * provider cache is a table in the database (small, with a TTL).
+ * - data_extraction_rules: Android 12+ (API 31+), cloud backup and device-to-device transfer.
+ *   Device transfer has no 25 MB quota; downloads stay out of it too so a new phone does not
+ *   copy gigabytes the app can fetch again (stale rows are dropped: dropMissingFiles).
+ * - backup_rules (fullBackupContent): Android 11 and lower (API 24–30).
+ */
+const BACKUP_EXCLUDES = [{ domain: 'file', path: 'downloads' }] as const;
+
+const backupExcludes = (indent: string): string =>
+  BACKUP_EXCLUDES.map(
+    ({ domain, path }) => `${indent}<exclude domain="${domain}" path="${path}" />`,
+  ).join('\n');
+
+const DATA_EXTRACTION_RULES = 'data_extraction_rules';
+const FULL_BACKUP_RULES = 'backup_rules';
+
+const BACKUP_XML: Record<string, string> = {
+  [DATA_EXTRACTION_RULES]: `<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+${backupExcludes('        ')}
+    </cloud-backup>
+    <device-transfer>
+${backupExcludes('        ')}
+    </device-transfer>
+</data-extraction-rules>
+`,
+  [FULL_BACKUP_RULES]: `<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+${backupExcludes('    ')}
+</full-backup-content>
+`,
+};
+
+const withBackupRules: ConfigPlugin = (config) =>
+  withAndroidManifest(
+    withDangerousMod(config, [
+      'android',
+      (mod) => {
+        const dir = join(mod.modRequest.platformProjectRoot, 'app', 'src', 'main', 'res', 'xml');
+        mkdirSync(dir, { recursive: true });
+        for (const [name, xml] of Object.entries(BACKUP_XML)) {
+          writeFileSync(join(dir, `${name}.xml`), xml);
+        }
+        return mod;
+      },
+    ]),
+    (mod) => {
+      const application = mod.modResults.manifest.application?.[0];
+      if (!application) throw new Error('withBackupRules: the manifest has no <application>.');
+      application.$['android:dataExtractionRules'] = `@xml/${DATA_EXTRACTION_RULES}`;
+      application.$['android:fullBackupContent'] = `@xml/${FULL_BACKUP_RULES}`;
+      return mod;
+    },
+  );
+
 const SHARING_GENERATED_TAG = 'expo-sharing-intent-filters';
 
 /**
@@ -329,96 +390,98 @@ export default ({ config }: ConfigContext): ExpoConfig =>
     withReleaseSigning(
       withAbiSplits(
         withCleanShareIntentFilters(
-          withNetworkSecurityConfig(
-            withWindowsCmake(
-              withSplashBehaviorTargetApi(
-                withLegacyStoragePermission({
-                  ...config,
-                  name: 'Aulos',
-                  slug: 'aulos',
-                  version: VERSION,
-                  orientation: 'portrait',
-                  icon: './assets/images/icon.png',
-                  scheme: 'aulos',
-                  userInterfaceStyle: 'automatic',
-                  platforms: ['android'],
-                  android: {
-                    package: 'com.anywecon.aulos',
-                    versionCode: VERSION_CODE_BASE,
-                    adaptiveIcon: {
-                      backgroundColor: ICON_BACKGROUND,
-                      foregroundImage: './assets/images/android-icon-foreground.png',
-                      monochromeImage: './assets/images/android-icon-monochrome.png',
+          withBackupRules(
+            withNetworkSecurityConfig(
+              withWindowsCmake(
+                withSplashBehaviorTargetApi(
+                  withLegacyStoragePermission({
+                    ...config,
+                    name: 'Aulos',
+                    slug: 'aulos',
+                    version: VERSION,
+                    orientation: 'portrait',
+                    icon: './assets/images/icon.png',
+                    scheme: 'aulos',
+                    userInterfaceStyle: 'automatic',
+                    platforms: ['android'],
+                    android: {
+                      package: 'com.anywecon.aulos',
+                      versionCode: VERSION_CODE_BASE,
+                      adaptiveIcon: {
+                        backgroundColor: ICON_BACKGROUND,
+                        foregroundImage: './assets/images/android-icon-foreground.png',
+                        monochromeImage: './assets/images/android-icon-monochrome.png',
+                      },
+                      predictiveBackGestureEnabled: false,
+                      // POST_NOTIFICATIONS: expo-audio's media playback service posts the player
+                      // notification on Android 13+. INTERNET: Internet Archive search, streaming and
+                      // downloads over HTTPS (M2).
+                      permissions: [
+                        'android.permission.READ_MEDIA_AUDIO',
+                        'android.permission.POST_NOTIFICATIONS',
+                        'android.permission.INTERNET',
+                      ],
+                      // ACCESS_WIFI_STATE comes with expo-network but is not needed: the connection type
+                      // is read from ConnectivityManager (ACCESS_NETWORK_STATE).
+                      blockedPermissions: [
+                        'android.permission.ACCESS_WIFI_STATE',
+                        'android.permission.RECORD_AUDIO',
+                        'android.permission.MODIFY_AUDIO_SETTINGS',
+                        'android.permission.SYSTEM_ALERT_WINDOW',
+                        'android.permission.WRITE_EXTERNAL_STORAGE',
+                        'android.permission.VIBRATE',
+                      ],
                     },
-                    predictiveBackGestureEnabled: false,
-                    // POST_NOTIFICATIONS: expo-audio's media playback service posts the player
-                    // notification on Android 13+. INTERNET: Internet Archive search, streaming and
-                    // downloads over HTTPS (M2).
-                    permissions: [
-                      'android.permission.READ_MEDIA_AUDIO',
-                      'android.permission.POST_NOTIFICATIONS',
-                      'android.permission.INTERNET',
-                    ],
-                    // ACCESS_WIFI_STATE comes with expo-network but is not needed: the connection type
-                    // is read from ConnectivityManager (ACCESS_NETWORK_STATE).
-                    blockedPermissions: [
-                      'android.permission.ACCESS_WIFI_STATE',
-                      'android.permission.RECORD_AUDIO',
-                      'android.permission.MODIFY_AUDIO_SETTINGS',
-                      'android.permission.SYSTEM_ALERT_WINDOW',
-                      'android.permission.WRITE_EXTERNAL_STORAGE',
-                      'android.permission.VIBRATE',
-                    ],
-                  },
-                  plugins: [
-                    'expo-router',
-                    [
-                      'expo-splash-screen',
-                      {
-                        backgroundColor: '#FFFFFF',
-                        image: './assets/images/splash-icon.png',
-                        imageWidth: 160,
-                        dark: {
-                          backgroundColor: '#0E1012',
-                          image: './assets/images/splash-icon-dark.png',
+                    plugins: [
+                      'expo-router',
+                      [
+                        'expo-splash-screen',
+                        {
+                          backgroundColor: '#FFFFFF',
+                          image: './assets/images/splash-icon.png',
+                          imageWidth: 160,
+                          dark: {
+                            backgroundColor: '#0E1012',
+                            image: './assets/images/splash-icon-dark.png',
+                          },
                         },
-                      },
-                    ],
-                    [
-                      'expo-build-properties',
-                      {
-                        android: {
-                          enableMinifyInReleaseBuilds: true,
-                          enableShrinkResourcesInReleaseBuilds: true,
-                          extraProguardRules: PROGUARD_RULES,
+                      ],
+                      [
+                        'expo-build-properties',
+                        {
+                          android: {
+                            enableMinifyInReleaseBuilds: true,
+                            enableShrinkResourcesInReleaseBuilds: true,
+                            extraProguardRules: PROGUARD_RULES,
+                          },
                         },
-                      },
+                      ],
+                      ['expo-sqlite', { enableFTS: true }],
+                      // Receives playlist files from the share sheet (Nuclear exports, Aulos exports).
+                      [
+                        'expo-sharing',
+                        { android: { enabled: true, singleShareMimeTypes: ['application/json'] } },
+                      ],
+                      [
+                        'expo-audio',
+                        {
+                          enableBackgroundPlayback: true,
+                          enableBackgroundRecording: false,
+                          microphonePermission: false,
+                          recordAudioAndroid: false,
+                        },
+                      ],
                     ],
-                    ['expo-sqlite', { enableFTS: true }],
-                    // Receives playlist files from the share sheet (Nuclear exports, Aulos exports).
-                    [
-                      'expo-sharing',
-                      { android: { enabled: true, singleShareMimeTypes: ['application/json'] } },
-                    ],
-                    [
-                      'expo-audio',
-                      {
-                        enableBackgroundPlayback: true,
-                        enableBackgroundRecording: false,
-                        microphonePermission: false,
-                        recordAudioAndroid: false,
-                      },
-                    ],
-                  ],
-                  experiments: {
-                    typedRoutes: true,
-                    reactCompiler: true,
-                  },
-                  extra: {
-                    ...config.extra,
-                    repositoryUrl: REPOSITORY_URL,
-                  },
-                }),
+                    experiments: {
+                      typedRoutes: true,
+                      reactCompiler: true,
+                    },
+                    extra: {
+                      ...config.extra,
+                      repositoryUrl: REPOSITORY_URL,
+                    },
+                  }),
+                ),
               ),
             ),
           ),

@@ -251,6 +251,11 @@ export const useDownloadsStore = create<DownloadsState>()((set) => {
         refreshing: null,
         refreshAgain: false,
       };
+      try {
+        await manager.dropMissingFiles();
+      } catch (error) {
+        console.error('Checking downloaded files failed', error);
+      }
       await refresh();
       set({ ready: true });
       // Resuming may wait on the network; it must not hold up the app start.

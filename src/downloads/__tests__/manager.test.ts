@@ -273,6 +273,100 @@ describe('DownloadManager', () => {
     expect(await manager.enqueue([ids()[0] ?? 0])).toEqual({ added: 0, skipped: 1 });
   });
 
+  it('removes completed downloads whose file is gone and keeps the rest', async () => {
+    const manager = createManager();
+    await manager.enqueue(ids());
+    const [first, second] = calls;
+    if (!first || !second) throw new Error('no call');
+    await complete(first, 1000);
+    await complete(second, 2000);
+    // As after an Auto Backup restore: the database is back, only the second file exists.
+    const kept = `${second.dest}.mp3`;
+    const size = jest
+      .spyOn(files, 'size')
+      .mockImplementation((uri) => (uri === kept ? 2000 : null));
+    const info = jest.spyOn(console, 'info').mockImplementation(() => undefined);
+    try {
+      libraryChanges = 0;
+      expect(await createManager().dropMissingFiles()).toBe(1);
+      expect(await statuses()).toEqual([`${ids()[1]}:completed`, `${ids()[2]}:downloading`]);
+      const [gone, still] = await getTracks(db, [ids()[0] ?? 0, ids()[1] ?? 0]);
+      expect(gone?.localPath).toBeNull();
+      expect(still?.localPath).toBe(kept);
+      expect(await manager.storageUsed()).toBe(2000);
+      expect(libraryChanges).toBe(1);
+      // Nothing missing: no change and no library refresh.
+      expect(await createManager().dropMissingFiles()).toBe(0);
+      expect(libraryChanges).toBe(1);
+      // The track can be downloaded again.
+      expect(await manager.enqueue([ids()[0] ?? 0])).toEqual({ added: 1, skipped: 0 });
+    } finally {
+      size.mockRestore();
+      info.mockRestore();
+    }
+  });
+
+  it('drops a completed row without a local path, and leaves unfinished rows alone', async () => {
+    const manager = createManager();
+    await manager.enqueue(ids());
+    const [first, second] = calls;
+    if (!first || !second) throw new Error('no call');
+    await complete(first, 1000);
+    await db.run('UPDATE tracks SET local_path = NULL WHERE id = ?', [ids()[0] ?? 0]);
+    // The second transfer is interrupted: a paused row whose partial file is gone stays.
+    mayRun = false;
+    await manager.pauseAll();
+    await settle();
+    const info = jest.spyOn(console, 'info').mockImplementation(() => undefined);
+    try {
+      expect(await createManager().dropMissingFiles()).toBe(1);
+    } finally {
+      info.mockRestore();
+    }
+    const rows = await statuses();
+    expect(rows).not.toContain(`${ids()[0]}:completed`);
+    expect(rows).toContain(`${ids()[1]}:paused`);
+  });
+
+  it('keeps a download whose file check throws', async () => {
+    const manager = createManager();
+    await manager.enqueue([ids()[0] ?? 0]);
+    const first = calls[0];
+    if (!first) throw new Error('no call');
+    await complete(first, 1000);
+    const size = jest.spyOn(files, 'size').mockImplementation(() => {
+      throw new Error('bad uri');
+    });
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      expect(await createManager().dropMissingFiles()).toBe(0);
+      expect(await statuses()).toEqual([`${ids()[0]}:completed`]);
+    } finally {
+      size.mockRestore();
+      warn.mockRestore();
+    }
+  });
+
+  it('start() pauses rows left downloading but not a transfer this process runs', async () => {
+    const manager = createManager();
+    await manager.enqueue([ids()[0] ?? 0]);
+    // A row another process left downloading.
+    await db.run(
+      `INSERT INTO downloads (track_id, status, format, file_name, created_at, updated_at)
+       VALUES (?, 'downloading', 'mp3', 'leftover', 1, 1)`,
+      [ids()[1] ?? 0],
+    );
+    mayRun = false;
+    await manager.start();
+    expect(await statuses()).toEqual([`${ids()[0]}:downloading`, `${ids()[1]}:paused`]);
+    const first = calls[0];
+    if (!first) throw new Error('no call');
+    await complete(first, 1000);
+    expect(await statuses()).toEqual([`${ids()[0]}:completed`, `${ids()[1]}:paused`]);
+    const [track] = await getTracks(db, [ids()[0] ?? 0]);
+    expect(track?.localPath).toBe(`${first.dest}.mp3`);
+  });
+
   it('fails with a code, and retries back through the queue', async () => {
     const manager = createManager();
     await manager.enqueue([ids()[0] ?? 0]);

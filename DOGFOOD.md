@@ -149,3 +149,33 @@ Auto Backup's 25 MB) and the system killed the app while it was in the foregroun
 crash entry). With downloads over about 25 MB, Aulos's settings, playlists and favourites are not
 backed up at all. Fix: exclude `files/downloads` (and the HTTP cache) from backup via backup
 rules in a config plugin.
+
+**Fixed in the 1.1.0 rebuild (2026-12-11):** backup rules exclude `files/downloads` from cloud
+backup and device transfer (`dataExtractionRules`, Android 12+) and from Auto Backup on Android
+7–11 (`fullBackupContent`); the database stays in. The HTTP cache needs no rule (`getCacheDir()`
+is never backed up; the provider cache is a table in the database). After a restore, completed
+downloads without a file are removed (track streams again). Emulator results with the local
+backup transport (final build, release x86_64 with the debug key), one completed Internet Archive
+download of 87.1 MB (83 MB on disk):
+
+| Check                           | API 31                                                                                                             | API 36                 |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------- |
+| `bmgr backupnow`                | Success, 615 936 bytes                                                                                             | Success, 667 648 bytes |
+| Backup contents                 | `files/SQLite` (db, wal, shm), shared_prefs, WebView; no `downloads`                                               | Same                   |
+| `pm clear` + `bmgr restore 1`   | Database back, no `downloads`                                                                                      | Same                   |
+| After restore (UI and database) | Light theme, playlist with its track, favourite back; Downloads empty, "0 B of 2 GB used"; track `local_path` NULL | Same                   |
+
+## 1.1.0 rebuild: backup on the phone (owner)
+
+Run on the S23 with the rebuilt 1.1.0 that has the backup rules, with more than 25 MB of
+downloads.
+
+1. **Backup:** Settings → Google → Backup → Back up now. Expected: it completes; afterwards
+   Aulos is listed under the backup's app data, a few hundred KB or less, not tens of MB.
+2. **Scheduled backup:** the next morning, the backup of the night completed (Settings → Google
+   → Backup shows the time), with no Aulos crash entry around it. Android stops an app once it
+   has backed up its data (seen on the emulators after `bmgr backupnow` with the fix, app open);
+   with a small backup that comes about a second after the start.
+3. **Restore (optional, new or reset phone only):** after restoring from that backup, Aulos
+   shows its settings, playlists and favourites; Downloads lists none of the old downloads and
+   those tracks stream.
