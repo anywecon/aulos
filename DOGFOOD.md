@@ -167,15 +167,26 @@ download of 87.1 MB (83 MB on disk):
 
 ## 1.1.0 rebuild: backup on the phone (owner)
 
-Run on the S23 with the rebuilt 1.1.0 that has the backup rules, with more than 25 MB of
-downloads.
+Run on the S23 with the signed 1.1.0 built 2026-12-11 19:03 (installed the same evening). The
+Maestro suite left Aulos empty, so seed it first. Menu names are One UI's; they can differ
+slightly between versions.
 
-1. **Backup:** Settings → Google → Backup → Back up now. Expected: it completes; afterwards
-   Aulos is listed under the backup's app data, a few hundred KB or less, not tens of MB.
-2. **Scheduled backup:** the next morning, the backup of the night completed (Settings → Google
-   → Backup shows the time), with no Aulos crash entry around it. Android stops an app once it
-   has backed up its data (seen on the emulators after `bmgr backupnow` with the fix, app open);
-   with a small backup that comes about a second after the start.
-3. **Restore (optional, new or reset phone only):** after restoring from that backup, Aulos
-   shows its settings, playlists and favourites; Downloads lists none of the old downloads and
-   those tracks stream.
+0. **Seed** (Aulos): Settings → set the theme to Light. Library → Remove missing tracks →
+   Remove (clears the guard card). Library → Playlists → New playlist "Backup check", add two
+   songs. Tap the heart on one song. Search → Internet Archive → download one or two albums until
+   Settings → Downloads shows **more than 25 MB** used (allow or refuse the notification prompt,
+   either works). Wait until Downloads shows them all completed.
+1. **Back up now:** phone Settings → Accounts and backup → Back up data (Google Drive) → Back up
+   now (or Settings → Google → All services → Backup → Back up now). Expected: it completes with
+   no error. Aulos may close by itself a second after its turn (Android stops an app after
+   backing it up); open it again, nothing is lost.
+2. **Size:** in the same Backup screen → App data (or Google One → Storage → Backups → this
+   phone → App data): Aulos is listed with a few hundred KB, not tens of MB. Before the fix it
+   was missing or failed with the downloads counted (86 MB).
+3. **Scheduled backup:** leave the phone charging on Wi-Fi overnight. Next morning the Backup
+   screen shows a backup time from the night, and Aulos's downloads are still there.
+4. **Restore (optional; only on a reset or new phone):** after restoring from that backup Aulos
+   shows the light theme, "Backup check" with its songs and the favourite; Downloads lists none
+   of the old downloads and those tracks stream (Download works again).
+
+Record: pass/fail per step, the backup time and Aulos's size in step 2.
