@@ -1,8 +1,11 @@
-**Current:** M5 — Aulos 1.1.0 with the Auto Backup fix: signed build on the S23, suite 14/14; S23 backup check inconclusive (Google transport rejected Aulos before reading it, key sync pending; 7-day backoff), emulator `bmgr` backup/restore is the evidence for the fix
-**Next step:** Fiouri reviews the prepared `gh release create v1.1.0` command and tags/releases 1.1.0 (owner only); re-check the S23 backup after 2026-12-19
-**Last session:** 2026-12-12 — overnight S23 log: Aulos rejected at 01:07 (bmgr) and 01:09 (Back up now), no quota message, 7-day backoff; capture stopped; release command prepared, not run
+**Current:** M5 — done: Aulos 1.1.0 released 2026-12-12 (GitHub release v1.1.0, Latest); S23 Auto Backup check still inconclusive (Google transport key sync pending, 7-day backoff), emulator `bmgr` backup/restore is the evidence for the fix
+**Next step:** re-check the S23 backup after 2026-12-19 (DOGFOOD "1.1.0 rebuild: backup on the phone", step 3); then M6 (iOS) when planned
+**Last session:** 2026-12-12 — released 1.1.0: CHANGELOG dated, tag v1.1.0 on 68347d5, release with 4 APKs + SHA256SUMS.txt; downloaded assets verified (checksums, cert e4126faa…); CI green
 
-## M5 — Aulos 1.1.0 (ready for release build, 2026-12-09)
+## M5 — Aulos 1.1.0 (released 2026-12-12)
+
+- **Released:** https://github.com/anywecon/aulos/releases/tag/v1.1.0 — annotated tag `v1.1.0` ("Aulos 1.1.0") on 68347d5, title "Aulos 1.1.0", notes from the CHANGELOG 1.1.0 section plus the certificate fingerprint; assets: the arm64-v8a, armeabi-v7a, x86_64 and universal APKs and SHA256SUMS.txt from Fiouri's `dist/1.1.0` (built 2026-12-11 19:03 from 88dcb7d; no app change between 88dcb7d and the tag). Not a draft, not a prerelease, marked Latest; v1.0.0 stays a normal release. Downloaded back from GitHub: checksums match, every APK signed with certificate SHA-256 `e4126faa…edca1`.
+- **Open after release:** the S23 Auto Backup check (Google transport refused Aulos while its backup key sync was pending, then set a 7-day backoff); re-check after 2026-12-19.
 
 - **Done:** Dependabot #2/#3 merged; Node 24 pinned; TLS proxy via `NODE_USE_SYSTEM_CA=1`; playlist import dropped (below); background downloads; `m3-remote-controls` precondition; in-app licence text with the App Store exception; Expo SDK 58 patch updates; VERSION 1.1.0, versionCode base 10020, CHANGELOG, fastlane changelogs 10020–10023.
 - **Verified:** typecheck, lint, 418 tests, prettier, privacy check, expo-doctor 20/20, `gradlew lint assembleRelease` (unsigned). Maestro 15/15 on API 31 (FGS) and API 36 (UIDT), release x86_64 signed with the debug key. Background downloads finished with the app on the home screen on both emulators; Cancel from the notification cancels and deletes partial files. Details in SESSIONS.md.

@@ -880,3 +880,11 @@ Fiouri's decision: the backup fix goes into 1.1.0 (unpublished; VERSION 1.1.0 an
 - **Backoff:** the transport answered `Transport suggested backoff=604800000` (7 days); the only later pass (03:02) was key-value and did not include Aulos.
 - **Result:** inconclusive on the S23; re-check after 2026-12-19. The evidence for the fix stays the emulator `bmgr` backup/restore (2026-12-11).
 - **Release prep:** `main` HEAD differs from the build commit 88dcb7d only in docs, `Tools/` and `scripts/` (no app code), so `v1.1.0` can go on HEAD; the `gh release create` command was prepared for Fiouri and not run.
+
+## 2026-12-12 — Release 1.1.0 (Fiouri's go)
+
+- **CHANGELOG:** `[1.1.0]` dated 2026-12-12 (68347d5, "docs: date the 1.1.0 release"); privacy check passed; CI green (checks, android).
+- **Before the tag:** `dist/1.1.0` unchanged since the 19:03 build of 2026-12-11 (from 88dcb7d): `sha256sum -c SHA256SUMS.txt` OK for all four APKs, each signed with certificate SHA-256 `e4126faa…edca1`, arm64-v8a versionCode 10022, versionName 1.1.0. 88dcb7d..68347d5 touches only docs, `Tools/` and `scripts/`.
+- **Tag and release:** annotated `v1.1.0` ("Aulos 1.1.0") on 68347d5, pushed; `gh release create v1.1.0 --verify-tag --title "Aulos 1.1.0" --latest` with the four APKs and SHA256SUMS.txt; notes = CHANGELOG 1.1.0 section plus the "Verify the download" block with the certificate fingerprint (same format as 1.0.0).
+- **Verified:** Latest = v1.1.0; v1.0.0 still a normal release, v1.0.0-rc.1 a prerelease; 5 assets with the local sizes; published body = the notes file. Downloaded into a temp folder outside the repo: checksums OK, `SHA256SUMS.txt` identical to the local one, apksigner certificate `e4126faa…edca1` on all four APKs; temp folder deleted.
+- **Open:** S23 Auto Backup re-check after 2026-12-19 (DOGFOOD step 3).
