@@ -201,6 +201,19 @@ Settings button):**
 | 2. Size                                                                      | **Not visible over adb:** no size line in the log (the data was never read) and `dumpsys backup` shows no per-app size.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | After                                                                        | Aulos unchanged and still running: 62.4 MB / 2 downloads completed, "Backup check" 2 tracks, 1 favourite, Light theme; no Aulos crash entry. No other `bmgr` call, no restore, no setting changed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
-Still open: step 3 decides. After tonight's scheduled backup, the log can show whether Aulos was
-backed up (`PFTBT`, `GmsBackupTransport` lines: "Full backup completed", a quota message or
-another rejection); reading it changes nothing on the phone.
+**Step 3 (night of 2026-12-11/12, read-only filtered logcat on the PC, nothing changed on the
+phone): inconclusive.** The Google transport rejected Aulos twice, each time before reading any
+data, with the same lines as step 1 (`Key rotation … is pending`, `Sync still pending`):
+
+- 01:07, `bmgr backupnow com.anywecon.aulos`: "Transport rejected backup of com.anywecon.aulos,
+  skipping".
+- 01:09, manual Settings → Back up now: the same rejection (result `-1002` for Aulos). Apps that
+  already had a backup on this phone (`EncryptedFullBackupTask` "Found previous chunk listing")
+  were backed up in the same pass; Aulos has no earlier backup there.
+- The transport then set a **7-day backoff** (`Transport suggested backoff=604800000`), so no
+  other full backup ran that night (03:02 was a key-value pass without Aulos). No quota message,
+  no size.
+
+Re-check after **2026-12-19**. Until then the evidence for the fix is the emulator `bmgr` backup
+and restore on API 31 and 36 (backup at about 0.6 MB with 87 MB downloaded; SESSIONS.md
+2026-12-11).
