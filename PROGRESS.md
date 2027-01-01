@@ -1,6 +1,13 @@
-**Current:** M5 — done: Aulos 1.1.0 released 2026-12-12 (Latest); `main` has the tooling security update of 2027-01-01 (no release needed); S23 Auto Backup check still inconclusive
-**Next step:** re-check the S23 backup (due since 2026-12-19; DOGFOOD "1.1.0 rebuild: backup on the phone", step 3) and take the pending Expo SDK 58 patch updates (`npx expo install --check`); then M6 (iOS) when planned
-**Last session:** 2027-01-01 — HIGH advisories cleared (node-forge, ws, js-yaml, parse5): osv-scanner 0 critical, 0 high; 439 tests, Gradle, Maestro 15/15 on API 36, CI green; expo-doctor reports 9 outdated Expo patches
+**Current:** M7 — Aulos 1.1.1, first Google Play release: code, unsigned builds, texts and assets done; not signed, tagged or released
+**Next step:** Fiouri decides on the Internet Archive licence filter (`docs/play-store.md` → Internet Archive finding), then creates the upload key and runs `scripts\Build-Release.ps1` and `scripts\Build-Release.ps1 -Play` (RELEASING.md → Google Play)
+**Last session:** 2027-01-01 — M7 implemented: 439 tests, expo-doctor 20/20, osv-scanner 0 high, unsigned APKs and bundle built and checked, Maestro API 36 15/15, API 31 15/15 (2 flows re-run after an adb drop)
+
+## M7 — Aulos 1.1.1, first Google Play release (2027-01-01, before signing)
+
+- **Done:** Expo SDK 58 updates; Play bundle build (`-Paulos.playBundle=true`, versionCode 10039, separate upload key, `Build-Release.ps1 -Play`, `scripts/release-bundle.ps1`); `PRIVACY.md` linked in Settings → About; `docs/play-store.md` (texts, Data safety, content rating, audience, foreground services); feature graphic and two videos (`docs/play/`); VERSION 1.1.1, base 10030, changelogs; CI also builds the unsigned bundle.
+- **Verified:** typecheck, lint, 439 tests, prettier, privacy check, expo-doctor 20/20, osv-scanner 0 critical / 0 high; `gradlew lint assembleRelease` and `bundleRelease` unsigned (APKs 10030–10033, bundle 10039, 16 KB alignment); Maestro API 36 15/15, API 31 15/15 (2 flows re-run after an adb drop). Details in SESSIONS.md.
+- **Open, needs Fiouri:** (1) Internet Archive search has no licence filter: about 85 % of matching items state no licence; risk under Play's Intellectual Property policy. Proposed filter in `docs/play-store.md`, not applied. (2) Aulos reconnects to the last PC at every app start, not only when the PC tab opens; `PRIVACY.md` says so, behaviour unchanged. (3) Personal developer accounts created after 2023-11-13 need 12 testers for 14 days. (4) S23 Auto Backup check still due.
+- **Not run:** signed builds; the signed path of `release-bundle.ps1` (needs the upload key); anything on the S23.
 
 ## Security update 2027-01-01 (tooling only, after 1.1.0)
 

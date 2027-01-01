@@ -22,6 +22,7 @@ Binding copy for implementation. Discussion copy: Claude Doc "Android Music App 
 | Playlist import from the PC | PC playlist import via Jam: not possible, index only; JSON export/import stays (2026-12-09). Nuclear's `GET /api/playlists` (`http_api/routes.rs` `get_playlists` → `Playlists.getIndexTree`) returns only id, name, itemCount, totalDurationMs and artwork, and no HTTP endpoint returns a playlist's tracks. Planned for v1.1, dropped |
 | Build-tool dependency overrides | 2026-11-14: npm `overrides` pin `node-forge` ^1.4.3 (GHSA-86w9-cpqp-85rv and the other 1.4.0 advisories), Expo CLI build-time tooling, not in the APK. The `@expo/cli` → `zod` override (GHSA-mrhx-c7xc-m3w5) was removed on 2026-11-14: `@expo/cli` 58.1.20 no longer depends on zod. 2027-01-01: `node-forge` ^1.7.0; `parse5` ^8.1.1 (GHSA-wp8c-jm64-5g84; only under jsdom in Jest, which asks for ^7, proven by `test/jsdom/`; drop it when jest-environment-jsdom ships a fixed parse5); `cross-spawn` ^7.1.2 (since 1.1.0). No HIGH finding is accepted. Re-check on every Expo patch release (incl. `npx expo start --dev-client`) and drop the override once Expo ships the fixed version |
 | iOS | 2026-12-09: planned after v1.1 (publicly committed, nukeop/nuclear Discussion #2265); licence decided 2026-12-09 (App Store exception, see Licence rows). Plan in PROGRESS.md → M6, dependency licences in `docs/licences-ios-review.md` |
+| Google Play | 2027-01-01: in scope from 1.1.1, `clean` flavour only; GitHub Releases continue in parallel. Play uses our existing app signing key (same certificate as GitHub, `e4126faa…`), so GitHub and Play installs can update each other; a separate upload key signs the bundle. Bundle versionCode = base + 9 (RELEASING.md). Listing texts and declarations: `docs/play-store.md`; privacy policy: `PRIVACY.md` |
 | 1.0.0 release gate | 2026-11-13: the rc.1 dogfood was light use, not 7 days of daily use; no crash or bug seen, and the S23 crash logs held on 2026-11-13 (recent days only) are clean. Fiouri accepted releasing 1.0.0 on that basis; the GitHub release is created only after the full Maestro suite passes on the S23 with the signed 1.0.0 installed over rc.1 |
 
 ## 1. Summary and goals
@@ -54,7 +55,7 @@ Success targets (confirm during M1):
 | Nuclear pairing | Remote-control the PC player; import playlists and favorites from the PC | Two-way live sync, playing PC audio on the phone |
 | UI | English; light and dark themes | Translations, custom theme editor |
 
-Non-goals for v1: iOS, a Play Store listing, any server or account, lyrics, scrobbling.
+Non-goals for v1: iOS, any server or account, lyrics, scrobbling.
 
 ## 3. Architecture
 
@@ -166,7 +167,7 @@ The app copies no Nuclear code (it only calls Nuclear's HTTP API), so AGPL does 
 
 | Flavour | Providers | Channel | Signing |
 | --- | --- | --- | --- |
-| `clean` | Local, Internet Archive | GitHub Releases, F-Droid; Play Store possible later | Own release keystore, kept outside the repo with an offline backup |
+| `clean` | Local, Internet Archive | GitHub Releases, F-Droid, Google Play (from 1.1.1) | Own release keystore, kept outside the repo with an offline backup; the Play bundle is signed with a separate upload key |
 | `full` (v1.1) | `clean` + YouTube | GitHub Releases only (F-Droid only with the NonFreeNet anti-feature) | Same keystore, `applicationId` `com.anywecon.aulos.full` |
 
 Every release ships the APK and its SHA-256 checksum, built locally with `gradlew assembleRelease`.
@@ -175,13 +176,13 @@ Every release ships the APK and its SHA-256 checksum, built locally with `gradle
 | --- | --- | --- |
 | YouTube changes break the extractor | `full` stops streaming until updated | Isolated provider; `clean` unaffected |
 | YouTube terms / takedown requests | Repo or release takedown | YouTube provider in its own repo |
-| Play copyright policy bans unauthorised download apps | `full` can never be listed | Only `clean` is a store candidate |
+| Play copyright policy bans unauthorised download apps | `full` can never be listed; Internet Archive search has no licence filter (about 85 % of the matching items state no licence, 2027-01-01) | Only `clean` goes to Play; decide on a licence filter before the production release (`docs/play-store.md`) |
 | Jam API has no authentication | Anyone on the same network controls the PC player | Warn in pairing UI; Windows firewall: allow Nuclear on Private networks only; turn Jam off on public Wi-Fi |
 | Cleartext HTTP to the PC | LAN traffic to Jam is unencrypted | App-level guard allows HTTP only to private-network hosts; Nuclear 1.55+ itself answers only its local network |
 | MediaStore returns nothing or a part of the library (permission revoked, SD card unmounted, index rebuilt after an OS update, first-launch race) | The scan would remove those tracks, and their playlist entries, favourites and history with them | Removal guard (1.0.0): when the MediaStore returns no tracks while the library has local tracks, or more than 50 % of at least 20 local tracks are missing in one scan, nothing is removed (additions and updates still apply) and the Library says so; "Remove missing tracks" removes them after a confirmation. Tracks in excluded folders do not count as missing |
 | Nuclear changes Jam's access rules or API | The remote stops working for some setups (1.55 refused Tailscale and host names) | Typed 403 error with an explanation in the app; Maestro M3 flows against the real Nuclear before each release; re-check upstream `http_api/` on Nuclear updates |
 | OEM battery killers stop background audio | Playback stops with screen off | Media foreground service via lock-screen controls; one-time battery-optimisation prompt |
-| Play personal accounts need 12 testers for 14 days | Delay before a `clean` listing | Not needed for v1; recheck rule before any store plan |
+| Play personal accounts created after 2023-11-13 need 12 testers opted in for 14 days in a row | Delay before production | Closed test before production; rule checked 2027-01-01 (`docs/play-store.md`) |
 
 ## 8. Milestones and verification gate
 
@@ -195,6 +196,7 @@ None starts until the previous gate passes on a real phone.
 | M3 Nuclear pairing | LAN discovery and manual pairing, live remote over SSE; PC search and send to the PC queue; import Nuclear JSON playlists; Aulos Link plugin spike | Control the PC over LAN and Tailscale (Tailscale void since Nuclear 1.55, see Decisions); an imported Nuclear playlist plays on the phone; spike report with go/no-go |
 | M4 Release | English UI; app icon; ABI splits; release signing; `clean` flavour; public repo `anywecon/aulos`; signed APKs and SHA-256 on GitHub Releases | RC: full suite on the S23, fresh install on API 31 and API 36 emulators, F-Droid metadata ready; final: 7 days of daily use on the S23 with zero crashes |
 | M5 1.1.0 | Downloads continue in the background (user-initiated data transfer job on Android 14+, `dataSync` foreground service on 7–13) with progress and Cancel; Node 24; TLS proxy via the Windows certificate store; licence text with the App Store exception | A download started without playback completes with the app backgrounded and the screen off and plays offline; Cancel in the notification stops it; it resumes after a force-stop on the next launch; Wi-Fi only holds |
+| M7 1.1.1 | First Google Play release next to GitHub: app bundle build with an upload key; privacy policy linked in About; store texts, Data safety, content rating and foreground service declarations; feature graphic and two videos | The unsigned bundle passes `scripts/release-bundle.ps1 -Unsigned` (versionCode 10039, 16 KB pages); the 4 APKs keep their versionCode scheme; Maestro passes on API 31 and 36; the owner signs, uploads and completes the Console forms |
 
 Verification gate (every milestone and in CI):
 

@@ -902,3 +902,31 @@ Tooling dependencies only (2bd0c05); no app code, no version bump, no tag, no re
 - **osv-scanner:** 0 CRITICAL, 0 HIGH. Left: 9 MODERATE findings (5 advisories) and 2 LOW (GHSA-w4g8-mp59-hhc3): `glob` 10.5.0 and 13.0.6 (GHSA-3g3m-2fjr-6pw4, GHSA-ph72-6qx5-m2gq; 13.0.6 also GHSA-qxr8-q827-836c), `minimatch` 9.0.9 and 10.2.6 (GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249).
 - **Not green:** `expo-doctor` fails its version check: 9 packages have newer SDK 58 patches (expo, expo-router, expo-sqlite, react-native-worklets and others). Not caused by this change and not fixed here (they are app dependencies). `prettier --check .` flags only the local, gitignored `.claude/settings.local.json`; every repo file passes.
 - **GitHub:** CI on 2bd0c05 green (checks with the `jsdom` project on Node 24.24.0, android); all node-forge and semver Dependabot alerts closed; PRs #6 and #7 closed by Dependabot itself.
+
+## 2027-01-01 — M7 Aulos 1.1.1, first Google Play release (before signing)
+
+### Built
+
+- **Expo:** expo 58.1.5, expo-router 58.1.2, expo-sqlite 58.0.20, react-native-worklets 0.13.3 and five patches; licences regenerated. The expo-router 58.1 changes touch nothing Aulos uses. On this machine `npx expo install --fix` stops with npm's `EALLOWSCRIPTS`; `node node_modules/expo/bin/cli install --fix` works.
+- **Play bundle:** `-Paulos.playBundle=true` turns the ABI splits off and adds `PLAY_DIGIT` 9; `bundleRelease` stops without it and `assembleRelease` stops with it. Signing names `AULOS_UPLOAD_*`. `Build-Release.ps1 -Play`, `scripts/release-bundle.ps1`. Scoop's bundletool shim always exits 0, so the script also looks for bundletool's error line.
+- **Privacy policy:** `PRIVACY.md`, linked in Settings → About (`settings-privacy-policy`). Two behaviours found while writing it, described there and not changed: native tabs mount at start, so Aulos reconnects to the last PC at every start; a running download or stream finishes after the source is turned off.
+- **Texts:** `docs/play-store.md`. The listing, README and the in-app search hint no longer say that Internet Archive results are public domain or Creative Commons.
+- **Assets:** feature graphic from `scripts/render-icons.ts` (1024 × 500, no alpha); `docs/play/media-playback.mp4` and `docs/play/background-download.mp4`, recorded on API 31 with `scripts/store-video-*.yaml`. For the download video the release APK was copied, "https://archive.org" in its Hermes bundle replaced with "http://10.0.2.2:412" (same length, footer SHA-1 recomputed), signed with the debug key, and served by `scripts/mock-archive.ts`.
+
+### Internet Archive finding
+
+The app's query has no licence condition: 13,570,936 matching items, 2,027,281 with a licence link, 1,951,763 of them creativecommons.org, 11,543,655 (85 %) without; 4,527,484 access-restricted. Reported, behaviour unchanged. Proposed filter and its effect: `docs/play-store.md`.
+
+### Verified
+
+- typecheck, lint, 439 tests in 48 suites, prettier on the repository files, `check-privacy.ps1`, expo-doctor 20/20, osv-scanner 0 critical, 0 high (9 moderate, 2 low: glob, minimatch).
+- prebuild, `gradlew lint assembleRelease` unsigned: versionCodes 10030–10033, targetSdk 36, `zipalign -P 16` passes for all four.
+- `gradlew bundleRelease` unsigned and `release-bundle.ps1 -Unsigned`: valid, 1.1.1 / 10039, PAGE_ALIGNMENT_16K, 52 64-bit libraries with LOAD segments aligned to 16 KB or more. The guards stop `bundleRelease` without the property and `assembleRelease` with it.
+- Maestro, release x86_64 signed with the debug key: 15/15 on API 36; on API 31 13/15 in the full run, where adb lost the emulator ("device not found") during `m3-remote-controls`, and that flow and `m4-about` passed when run again.
+- Review by the code-reviewer agent: 3 must-fix and 4 should-fix findings, all fixed (policy wording, bundletool exit code, README, CI bundle step).
+
+### Not run
+
+- `Build-Release.ps1`, with or without `-Play`, and the signed path of `release-bundle.ps1`: owner only, and the upload key does not exist yet. Both scripts were parsed and their functions tested without a key.
+- `Tools/Signing.Tests.ps1`: it creates throwaway keystores and the module did not change.
+- The S23.
