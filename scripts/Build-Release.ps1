@@ -20,7 +20,17 @@
   AULOS_KEY_ALIAS from a Gradle property or the environment; when neither environment variable
   is set, this script sets them for the run to the keystore location of RELEASING.md.
 
+  With -Play it builds the Google Play app bundle instead of the APKs: the same gate, then
+  `gradlew lint bundleRelease -Paulos.playBundle=true`, signed with the separate upload key
+  (AULOS_UPLOAD_STORE_FILE, AULOS_UPLOAD_KEY_ALIAS; default aulos-upload.jks, alias
+  aulos-upload, next to the release keystore), then scripts/release-bundle.ps1, which writes
+  dist/<version>/play/. The app signing key is not used. The prompts and the password check are
+  the same; the variables are AULOS_UPLOAD_STORE_PASSWORD and AULOS_UPLOAD_KEY_PASSWORD.
+
   Agents and CI cannot run it: the signing prompts refuse non-interactive sessions.
+
+.PARAMETER Play
+  Builds the signed Google Play bundle (dist/<version>/play/) instead of the GitHub APKs.
 
 .PARAMETER TlsProxy
   Behind a TLS-intercepting proxy whose root certificate is in the Windows certificate store:
@@ -33,8 +43,12 @@
 
 .EXAMPLE
   .\scripts\Build-Release.ps1 -TlsProxy
+
+.EXAMPLE
+  .\scripts\Build-Release.ps1 -Play
 #>
 param(
+  [switch]$Play,
   [switch]$TlsProxy
 )
 
@@ -42,8 +56,24 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$DefaultStoreFile = Join-Path $env:USERPROFILE '.keystores\aulos\aulos-release.jks'
-$DefaultKeyAlias = 'aulos'
+$keystores = Join-Path $env:USERPROFILE '.keystores\aulos'
+if ($Play) {
+  $build = @{
+    Prefix = 'AULOS_UPLOAD_'; Label = 'Aulos upload'; Store = 'aulos-upload.jks'; Alias = 'aulos-upload'
+    Tasks = @('lint', 'bundleRelease', '-Paulos.playBundle=true')
+    Collect = 'release-bundle.ps1'
+  }
+}
+else {
+  $build = @{
+    Prefix = 'AULOS_'; Label = 'Aulos'; Store = 'aulos-release.jks'; Alias = 'aulos'
+    Tasks = @('lint', 'assembleRelease')
+    Collect = 'release-apks.ps1'
+  }
+}
+$storeFileName = "$($build.Prefix)STORE_FILE"
+$keyAliasName = "$($build.Prefix)KEY_ALIAS"
+$DefaultStoreFile = Join-Path $keystores $build.Store
 
 # Fail before the long gate, not at the password prompt; Use-SigningSecrets checks again.
 if (-not [Environment]::UserInteractive -or [Console]::IsInputRedirected -or $env:CLAUDECODE -or $env:CI) {
@@ -61,10 +91,10 @@ function Invoke-Step([string]$Name, [scriptblock]$Command) {
 
 # Non-secret variables this run sets, restored to their previous values at the end.
 $runEnv = [ordered]@{}
-if (-not $env:AULOS_STORE_FILE -and (Test-Path -LiteralPath $DefaultStoreFile)) {
-  $runEnv['AULOS_STORE_FILE'] = $DefaultStoreFile
+if (-not [Environment]::GetEnvironmentVariable($storeFileName) -and (Test-Path -LiteralPath $DefaultStoreFile)) {
+  $runEnv[$storeFileName] = $DefaultStoreFile
 }
-if (-not $env:AULOS_KEY_ALIAS) { $runEnv['AULOS_KEY_ALIAS'] = $DefaultKeyAlias }
+if (-not [Environment]::GetEnvironmentVariable($keyAliasName)) { $runEnv[$keyAliasName] = $build.Alias }
 if ($TlsProxy) {
   # NODE_USE_SYSTEM_CA was added in Node 24.6.0 (.nvmrc pins Node 24).
   $nodeVersion = [version](node.exe -p 'process.versions.node')
@@ -84,20 +114,24 @@ Push-Location $root
 try {
   # The keystore password is checked with keytool as soon as it is typed, so a wrong one is
   # asked again there instead of failing after the Gradle build. The keystore and keytool are
-  # checked now, before the gate. Gradle gets the checked path as -PAULOS_STORE_FILE (a Gradle
-  # property wins over the environment), so it signs with the keystore that was checked.
-  # Without AULOS_STORE_FILE in the environment the path is unknown here and Gradle reports a
+  # checked now, before the gate. Gradle gets the checked path as a property (-PAULOS_STORE_FILE,
+  # which wins over the environment), so it signs with the keystore that was checked.
+  # Without the variable in the environment the path is unknown here and Gradle reports a
   # wrong password at the end.
   $keystoreCheck = @{}
   $storeFileProperty = @()
-  if ($env:AULOS_STORE_FILE) {
-    $storeFile = Resolve-KeystorePath -KeystorePath $env:AULOS_STORE_FILE
+  $storeFileSetting = [Environment]::GetEnvironmentVariable($storeFileName)
+  if ($storeFileSetting) {
+    $storeFile = Resolve-KeystorePath -KeystorePath $storeFileSetting
     $null = Get-KeytoolPath
     $keystoreCheck['KeystorePath'] = $storeFile
-    $storeFileProperty = @("-PAULOS_STORE_FILE=$storeFile")
+    $storeFileProperty = @("-P$storeFileName=$storeFile")
   }
   else {
-    Write-Warning 'AULOS_STORE_FILE is not set: the keystore password is not checked before the build.'
+    Write-Warning "$storeFileName is not set: the keystore password is not checked before the build."
+  }
+  if ($Play -and -not (Get-Command bundletool -ErrorAction SilentlyContinue)) {
+    throw 'bundletool was not found on PATH: scoop install bundletool'
   }
 
   Invoke-Step 'npm ci' { npm.cmd ci }
@@ -110,15 +144,16 @@ try {
   Push-Location (Join-Path $root 'android')
   try {
     Use-SigningSecrets @keystoreCheck -Map ([ordered]@{
-        AULOS_STORE_PASSWORD = 'Aulos keystore password'
-        AULOS_KEY_PASSWORD   = 'Aulos key password (Enter = same as keystore)'
+        "$($build.Prefix)STORE_PASSWORD" = "$($build.Label) keystore password"
+        "$($build.Prefix)KEY_PASSWORD"   = "$($build.Label) key password (Enter = same as keystore)"
       }) -ScriptBlock {
       # No process may outlive the build with the passwords in its environment: --no-daemon
       # for Gradle, and one short-lived compiler process per Kotlin compilation instead of a
       # Kotlin daemon (in-process compilation runs out of Metaspace). Without the configuration
       # cache the signing values are never serialized to disk.
-      Invoke-Step 'gradlew lint assembleRelease' {
-        .\gradlew.bat --no-daemon --no-configuration-cache '-Pkotlin.compiler.execution.strategy=out-of-process' lint assembleRelease @storeFileProperty
+      $tasks = $build.Tasks
+      Invoke-Step "gradlew $tasks" {
+        .\gradlew.bat --no-daemon --no-configuration-cache '-Pkotlin.compiler.execution.strategy=out-of-process' @tasks @storeFileProperty
       }
     }
   }
@@ -126,7 +161,7 @@ try {
     Pop-Location
   }
 
-  Invoke-Step 'verify and collect APKs' { & (Join-Path $root 'scripts\release-apks.ps1') -Root $root }
+  Invoke-Step 'verify and collect' { & (Join-Path $root "scripts\$($build.Collect)") -Root $root }
 }
 finally {
   Pop-Location

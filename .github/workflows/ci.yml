@@ -41,6 +41,9 @@ jobs:
       # CI never sees the release keystore: the APKs are built unsigned on purpose.
       - run: ./gradlew lint assembleRelease -Paulos.unsignedRelease=true
         working-directory: android
+      # The Google Play bundle needs its own run (RELEASING.md).
+      - run: ./gradlew bundleRelease -Paulos.playBundle=true -Paulos.unsignedRelease=true
+        working-directory: android
       - uses: actions/upload-artifact@v4
         with:
           name: app-release-unsigned

@@ -15,16 +15,26 @@ import {
 } from 'expo/config-plugins';
 
 /** Version name of this release; see RELEASING.md for the version scheme. */
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 
 /**
  * Base versionCode of this release (RELEASING.md): it grows by 10 with every published build and
- * each ABI APK adds its digit below; the universal APK keeps the base.
+ * each ABI APK adds its digit below; the universal APK keeps the base and the Play bundle adds
+ * PLAY_DIGIT.
  */
-const VERSION_CODE_BASE = 10020;
+const VERSION_CODE_BASE = 10030;
 
 /** ABIs that get their own APK, with the digit added to the base versionCode. */
 const ABI_DIGITS = { 'armeabi-v7a': 1, 'arm64-v8a': 2, x86_64: 3 } as const;
+
+/**
+ * Digit of the Google Play bundle: above every APK of the same release, so a phone that has the
+ * GitHub APK (same signing certificate) can move to the Play build of that version.
+ */
+const PLAY_DIGIT = 9;
+
+/** Groovy: true for the Play bundle build, `gradlew bundleRelease -Paulos.playBundle=true`. */
+const IS_PLAY_BUNDLE = "(findProperty('aulos.playBundle') ?: 'false').toBoolean()";
 
 /** Background of the adaptive launcher icon; the mark itself is drawn by scripts/render-icons.ts. */
 const ICON_BACKGROUND = '#1F5FD6';
@@ -238,6 +248,10 @@ android {
  * One APK per ABI plus a universal APK. Each ABI APK's versionCode is the base plus its digit
  * (ABI_DIGITS), so an ABI APK always upgrades the universal one. Native code is only built for
  * these ABIs (no 32-bit x86).
+ *
+ * The Play bundle holds every ABI and Play splits it, so -Paulos.playBundle=true turns the
+ * splits off and adds PLAY_DIGIT instead. Each build refuses the other's tasks: a bundle with
+ * the APK settings would get the wrong versionCode, and so would APKs with the Play settings.
  */
 const withAbiSplits: ConfigPlugin = (config) => {
   const abis = Object.keys(ABI_DIGITS);
@@ -260,10 +274,11 @@ const withAbiSplits: ConfigPlugin = (config) => {
     mod.modResults.contents += `
 // ABI splits (app.config.ts withAbiSplits).
 def aulosAbiDigits = [${digits}]
+def aulosPlayBundle = ${IS_PLAY_BUNDLE}
 android {
     splits {
         abi {
-            enable true
+            enable !aulosPlayBundle
             reset()
             include ${abis.map((abi) => `'${abi}'`).join(', ')}
             universalApk true
@@ -274,11 +289,19 @@ androidComponents {
     onVariants(selector().all()) { variant ->
         variant.outputs.each { output ->
             def abi = output.filters.find { it.filterType.name() == 'ABI' }?.identifier
-            def digit = aulosAbiDigits[abi]
+            def digit = aulosPlayBundle ? ${PLAY_DIGIT} : aulosAbiDigits[abi]
             if (digit != null) {
                 output.versionCode.set(output.versionCode.get() + digit)
             }
         }
+    }
+}
+gradle.taskGraph.whenReady { graph ->
+    if (!aulosPlayBundle && graph.hasTask("\${project.path}:bundleRelease")) {
+        throw new GradleException("bundleRelease needs -Paulos.playBundle=true (RELEASING.md).")
+    }
+    if (aulosPlayBundle && graph.hasTask("\${project.path}:assembleRelease")) {
+        throw new GradleException("-Paulos.playBundle=true is for bundleRelease only (RELEASING.md).")
     }
 }
 `;
@@ -287,10 +310,16 @@ androidComponents {
 };
 
 /** Keystore path and key alias: not secret, read from a Gradle property or the environment. */
-const SIGNING_SETTINGS = ['AULOS_STORE_FILE', 'AULOS_KEY_ALIAS'] as const;
+const SIGNING_SETTINGS = ['STORE_FILE', 'KEY_ALIAS'] as const;
 
 /** Passwords: environment variables only, set for one build by scripts/Build-Release.ps1. */
-const SIGNING_SECRETS = ['AULOS_STORE_PASSWORD', 'AULOS_KEY_PASSWORD'] as const;
+const SIGNING_SECRETS = ['STORE_PASSWORD', 'KEY_PASSWORD'] as const;
+
+/**
+ * Prefix of the names above. The Play bundle is signed with the separate upload key under its
+ * own names (AULOS_UPLOAD_STORE_FILE, …), so neither build can pick up the other's key.
+ */
+const SIGNING_PREFIX = { apk: 'AULOS_', play: 'AULOS_UPLOAD_' } as const;
 
 const groovyList = (items: readonly string[]): string =>
   `[${items.map((item) => `'${item}'`).join(', ')}]`;
@@ -317,11 +346,14 @@ const withReleaseSigning: ConfigPlugin = (config) =>
     contents = contents.replace(
       androidBlock,
       `// Release signing (app.config.ts withReleaseSigning).
+def aulosSigningPrefix = ${IS_PLAY_BUNDLE} ? '${SIGNING_PREFIX.play}' : '${SIGNING_PREFIX.apk}'
 def aulosSigning = [:]
-${groovyList(SIGNING_SETTINGS)}.each { aulosSigning[it] = findProperty(it) ?: System.getenv(it) }
-${groovyList(SIGNING_SECRETS)}.each { aulosSigning[it] = System.getenv(it) }
+${groovyList(SIGNING_SETTINGS)}.each {
+    aulosSigning[it] = findProperty(aulosSigningPrefix + it) ?: System.getenv(aulosSigningPrefix + it)
+}
+${groovyList(SIGNING_SECRETS)}.each { aulosSigning[it] = System.getenv(aulosSigningPrefix + it) }
 def aulosUnsignedRelease = (findProperty('aulos.unsignedRelease') ?: 'false').toBoolean()
-def aulosMissingSigning = aulosSigning.findAll { !it.value }.collect { it.key }
+def aulosMissingSigning = aulosSigning.findAll { !it.value }.collect { aulosSigningPrefix + it.key }
 
 android {`,
     );
@@ -330,10 +362,10 @@ android {`,
       `signingConfigs {
         release {
             if (aulosMissingSigning.isEmpty()) {
-                storeFile file(aulosSigning.AULOS_STORE_FILE)
-                storePassword aulosSigning.AULOS_STORE_PASSWORD
-                keyAlias aulosSigning.AULOS_KEY_ALIAS
-                keyPassword aulosSigning.AULOS_KEY_PASSWORD
+                storeFile file(aulosSigning.STORE_FILE)
+                storePassword aulosSigning.STORE_PASSWORD
+                keyAlias aulosSigning.KEY_ALIAS
+                keyPassword aulosSigning.KEY_PASSWORD
             }
             enableV2Signing true
             enableV3Signing true

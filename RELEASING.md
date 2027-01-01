@@ -1,7 +1,8 @@
 # Releasing Aulos
 
 Releases are built locally with Gradle, signed with the Aulos release key and published on
-GitHub Releases with a `SHA256SUMS.txt`. CI never sees the key: it builds unsigned APKs.
+GitHub Releases with a `SHA256SUMS.txt`. CI never sees the key: it builds unsigned APKs. From
+1.1.1 the same version also goes to Google Play as an app bundle ([Google Play](#google-play)).
 
 ## Version scheme
 
@@ -11,13 +12,17 @@ GitHub Releases with a `SHA256SUMS.txt`. CI never sees the key: it builds unsign
     that is published (release candidates included): `1.0.0` is 10010, the next release 10020.
   - ABI digit: `0` universal, `1` armeabi-v7a, `2` arm64-v8a, `3` x86_64. The universal APK has
     the lowest code of a release, so an ABI APK always installs over it.
-- Both live at the top of `app.config.ts` (`VERSION`, `VERSION_CODE_BASE`, `ABI_DIGITS`); the
+  - The Google Play bundle adds `9` (`PLAY_DIGIT`): higher than every GitHub APK of the same
+    version, so those users can move to Play, and lower than the next release.
+- Both live at the top of `app.config.ts` (`VERSION`, `VERSION_CODE_BASE`, `ABI_DIGITS`, `PLAY_DIGIT`); the
   ABI split plugin there applies the digits. `package.json` carries the same version name.
 
-| Release    | Base  | universal | armeabi-v7a | arm64-v8a | x86_64 |
-| ---------- | ----- | --------- | ----------- | --------- | ------ |
-| 1.0.0-rc.1 | 10000 | 10000     | 10001       | 10002     | 10003  |
-| 1.0.0      | 10010 | 10010     | 10011       | 10012     | 10013  |
+| Release    | Base  | universal | armeabi-v7a | arm64-v8a | x86_64 | Play bundle |
+| ---------- | ----- | --------- | ----------- | --------- | ------ | ----------- |
+| 1.0.0-rc.1 | 10000 | 10000     | 10001       | 10002     | 10003  | none        |
+| 1.0.0      | 10010 | 10010     | 10011       | 10012     | 10013  | none        |
+| 1.1.0      | 10020 | 10020     | 10021       | 10022     | 10023  | none        |
+| 1.1.1      | 10030 | 10030     | 10031       | 10032     | 10033  | 10039       |
 
 ## Signing certificate
 
@@ -67,8 +72,8 @@ cannot run the script.
 
 1. Update `VERSION` and `VERSION_CODE_BASE` in `app.config.ts`, `npm version <name>
 --no-git-tag-version`, `CHANGELOG.md` and
-   `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (one file per APK versionCode,
-   at most 500 characters). Commit.
+   `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (one file per APK versionCode
+   and one for the Play bundle, at most 500 characters). Commit.
 2. Gate, build, sign, verify and collect, in a PowerShell window (owner only):
 
    ```powershell
@@ -113,3 +118,55 @@ cannot run the script.
    download.
 
 3. F-Droid builds from source using `fastlane/metadata`; nothing is uploaded there by hand.
+
+## Google Play
+
+Only the `clean` flavour goes to Play. Texts, forms and declarations: [docs/play-store.md](docs/play-store.md).
+
+**Two keys.** Play signs what users install with our existing app signing key, the certificate above,
+so an app from GitHub and one from Play can update each other. We sign the bundle we upload with a
+separate upload key. Google can reset a lost upload key; it cannot replace the app signing key for
+the GitHub APKs.
+
+### Once, by the owner
+
+1. Create the upload keystore (RSA, 2048 bits or more):
+
+   ```powershell
+   keytool -genkeypair -v -storetype PKCS12 `
+     -keystore "$env:USERPROFILE\.keystores\aulos\aulos-upload.jks" `
+     -alias aulos-upload -keyalg RSA -keysize 4096 -validity 10950 -dname "CN=Any WeCon, O=Any WeCon, C=GR"
+   ```
+
+2. In Play Console create the app, then open **Play app signing → Change key** and provide a copy of
+   the Aulos app signing key by following the instructions there (the PEPK tool encrypts it on the
+   PC). **Do this before the first open testing or production release:** by default Google creates its
+   own key, and then GitHub and Play installs could not update each other. Register the upload key
+   certificate on the same page.
+3. Check that the app signing certificate Play shows is the SHA-256 above.
+4. Install bundletool: `scoop install bundletool`.
+
+### Every release
+
+1. Build the GitHub APKs first, as above, and the bundle from the same commit:
+
+   ```powershell
+   .\scripts\Build-Release.ps1 -Play       # add -TlsProxy behind the TLS-intercepting proxy
+   ```
+
+   It runs the same gate and prebuild, asks for the upload key's passwords (checked and passed like
+   the others, as `AULOS_UPLOAD_STORE_PASSWORD` and `AULOS_UPLOAD_KEY_PASSWORD`) and runs
+   `gradlew --no-daemon lint bundleRelease -Paulos.playBundle=true`. Another path or alias:
+   `AULOS_UPLOAD_STORE_FILE`, `AULOS_UPLOAD_KEY_ALIAS`.
+
+2. `aulos.playBundle` turns the ABI splits off and adds `PLAY_DIGIT`. `bundleRelease` stops without
+   it, and `assembleRelease` stops with it, so neither file can get the other's versionCode or key.
+3. `scripts/release-bundle.ps1` then checks the bundle with bundletool: package, version and
+   versionCode, ABIs, 16 KB alignment (the bundle setting and the LOAD segments of every 64-bit
+   library) and the signer (one certificate, neither the app signing key nor the debug key). It
+   writes `dist/<version>/play/aulos-<version>.aab` and `SHA256SUMS.txt`. Compare the printed
+   fingerprint with the upload certificate in Play Console.
+4. Upload the `.aab` to a testing track, test, then promote it.
+
+Without a key (agents, CI): `gradlew bundleRelease -Paulos.playBundle=true
+-Paulos.unsignedRelease=true`, then `.\scripts\release-bundle.ps1 -Unsigned`.
