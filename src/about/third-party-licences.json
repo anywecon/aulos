@@ -320,7 +320,7 @@
     },
     {
       "name": "@babel/plugin-transform-parameters",
-      "version": "7.29.17",
+      "version": "7.29.20",
       "licence": "MIT",
       "text": 1
     },
@@ -446,7 +446,7 @@
     },
     {
       "name": "@expo/cli",
-      "version": "58.1.24",
+      "version": "58.1.27",
       "licence": "MIT",
       "text": 7
     },
@@ -458,13 +458,13 @@
     },
     {
       "name": "@expo/config",
-      "version": "58.0.13",
+      "version": "58.0.14",
       "licence": "MIT",
       "text": 9
     },
     {
       "name": "@expo/config-plugins",
-      "version": "58.0.14",
+      "version": "58.0.15",
       "licence": "MIT",
       "text": 9
     },
@@ -512,7 +512,7 @@
     },
     {
       "name": "@expo/inline-modules",
-      "version": "0.2.11",
+      "version": "0.2.12",
       "licence": "MIT",
       "text": 9
     },
@@ -524,7 +524,7 @@
     },
     {
       "name": "@expo/local-build-cache-provider",
-      "version": "58.0.13",
+      "version": "58.0.14",
       "licence": "MIT",
       "text": 9
     },
@@ -542,19 +542,19 @@
     },
     {
       "name": "@expo/metro",
-      "version": "58.1.0",
+      "version": "58.1.1",
       "licence": "MIT",
       "text": 12
     },
     {
       "name": "@expo/metro-config",
-      "version": "58.0.26",
+      "version": "58.0.29",
       "licence": "MIT",
       "text": 9
     },
     {
       "name": "@expo/metro-file-map",
-      "version": "58.0.9",
+      "version": "58.0.10",
       "licence": "MIT",
       "text": 9
     },
@@ -584,13 +584,13 @@
     },
     {
       "name": "@expo/plist",
-      "version": "0.10.2",
+      "version": "0.10.3",
       "licence": "MIT",
       "text": 9
     },
     {
       "name": "@expo/prebuild-config",
-      "version": "58.0.21",
+      "version": "58.0.22",
       "licence": "MIT",
       "text": 9
     },
@@ -602,7 +602,7 @@
     },
     {
       "name": "@expo/router-server",
-      "version": "58.0.26",
+      "version": "58.0.28",
       "licence": "MIT",
       "text": 9
     },
@@ -632,7 +632,7 @@
     },
     {
       "name": "@expo/ws-tunnel",
-      "version": "2.1.1",
+      "version": "2.1.2",
       "licence": "MIT",
       "text": 13
     },
@@ -1141,12 +1141,6 @@
       "text": 40
     },
     {
-      "name": "babel-plugin-syntax-hermes-parser",
-      "version": "0.36.1",
-      "licence": "MIT",
-      "text": 18
-    },
-    {
       "name": "babel-plugin-transform-flow-enums",
       "version": "0.0.2",
       "licence": "MIT",
@@ -1154,7 +1148,7 @@
     },
     {
       "name": "babel-preset-expo",
-      "version": "58.0.29",
+      "version": "58.0.32",
       "licence": "MIT",
       "text": 9
     },
@@ -1502,7 +1496,7 @@
     },
     {
       "name": "expo",
-      "version": "58.1.2",
+      "version": "58.1.5",
       "licence": "MIT",
       "text": 9
     },
@@ -1544,7 +1538,7 @@
     },
     {
       "name": "expo-file-system",
-      "version": "58.0.17",
+      "version": "58.0.18",
       "licence": "MIT",
       "text": 9
     },
@@ -1568,13 +1562,13 @@
     },
     {
       "name": "expo-linking",
-      "version": "58.0.17",
+      "version": "58.0.18",
       "licence": "MIT",
       "text": 9
     },
     {
       "name": "expo-modules-autolinking",
-      "version": "58.1.0",
+      "version": "58.1.1",
       "licence": "MIT",
       "text": 9
     },
@@ -1586,7 +1580,7 @@
     },
     {
       "name": "expo-modules-core",
-      "version": "58.2.1",
+      "version": "58.2.4",
       "licence": "MIT",
       "text": 9
     },
@@ -1610,31 +1604,31 @@
     },
     {
       "name": "expo-router",
-      "version": "58.0.35",
+      "version": "58.1.2",
       "licence": "MIT",
       "text": null
     },
     {
       "name": "expo-server",
-      "version": "58.1.1",
+      "version": "58.1.2",
       "licence": "MIT",
       "text": 9
     },
     {
       "name": "expo-sharing",
-      "version": "58.0.24",
+      "version": "58.0.25",
       "licence": "MIT",
       "text": 9
     },
     {
       "name": "expo-splash-screen",
-      "version": "58.0.15",
+      "version": "58.0.16",
       "licence": "MIT",
       "text": 9
     },
     {
       "name": "expo-sqlite",
-      "version": "58.0.18",
+      "version": "58.0.20",
       "licence": "MIT",
       "text": 9
     },
@@ -1682,7 +1676,7 @@
     },
     {
       "name": "fetch-nodeshim",
-      "version": "0.4.11",
+      "version": "0.4.12",
       "licence": "MIT",
       "text": 86
     },
@@ -1793,18 +1787,6 @@
       "version": "260318099.0.5",
       "licence": "MIT",
       "text": null
-    },
-    {
-      "name": "hermes-estree",
-      "version": "0.36.1",
-      "licence": "MIT",
-      "text": 18
-    },
-    {
-      "name": "hermes-parser",
-      "version": "0.36.1",
-      "licence": "MIT",
-      "text": 18
     },
     {
       "name": "hosted-git-info",
@@ -2030,7 +2012,7 @@
     },
     {
       "name": "metro",
-      "version": "0.88.1",
+      "version": "0.88.2",
       "licence": "MIT",
       "text": null
     },
@@ -2042,7 +2024,7 @@
     },
     {
       "name": "metro-babel-transformer",
-      "version": "0.88.1",
+      "version": "0.88.2",
       "licence": "MIT",
       "text": null
     },
@@ -2054,7 +2036,7 @@
     },
     {
       "name": "metro-cache",
-      "version": "0.88.1",
+      "version": "0.88.2",
       "licence": "MIT",
       "text": null
     },
@@ -2066,7 +2048,7 @@
     },
     {
       "name": "metro-cache-key",
-      "version": "0.88.1",
+      "version": "0.88.2",
       "licence": "MIT",
       "text": null
     },
@@ -2078,7 +2060,7 @@
     },
     {
       "name": "metro-config",
-      "version": "0.88.1",
+      "version": "0.88.2",
       "licence": "MIT",
       "text": null
     },
@@ -2090,7 +2072,7 @@
     },
     {
       "name": "metro-core",
-      "version": "0.88.1",
+      "version": "0.88.2",
       "licence": "MIT",
       "text": null
     },
@@ -2102,7 +2084,7 @@
     },
     {
       "name": "metro-file-map",
-      "version": "0.88.1",
+      "version": "0.88.2",
       "licence": "MIT",
       "text": null
     },
@@ -2114,7 +2096,7 @@
     },
     {
       "name": "metro-minify-terser",
-      "version": "0.88.1",
+      "version": "0.88.2",
       "licence": "MIT",
       "text": null
     },
@@ -2126,7 +2108,7 @@
     },
     {
       "name": "metro-resolver",
-      "version": "0.88.1",
+      "version": "0.88.2",
       "licence": "MIT",
       "text": null
     },
@@ -2138,7 +2120,7 @@
     },
     {
       "name": "metro-runtime",
-      "version": "0.88.1",
+      "version": "0.88.2",
       "licence": "MIT",
       "text": null
     },
@@ -2150,7 +2132,7 @@
     },
     {
       "name": "metro-source-map",
-      "version": "0.88.1",
+      "version": "0.88.2",
       "licence": "MIT",
       "text": null
     },
@@ -2162,7 +2144,7 @@
     },
     {
       "name": "metro-symbolicate",
-      "version": "0.88.1",
+      "version": "0.88.2",
       "licence": "MIT",
       "text": null
     },
@@ -2174,7 +2156,7 @@
     },
     {
       "name": "metro-transform-plugins",
-      "version": "0.88.1",
+      "version": "0.88.2",
       "licence": "MIT",
       "text": null
     },
@@ -2186,7 +2168,7 @@
     },
     {
       "name": "metro-transform-worker",
-      "version": "0.88.1",
+      "version": "0.88.2",
       "licence": "MIT",
       "text": null
     },
@@ -2252,7 +2234,7 @@
     },
     {
       "name": "multitars",
-      "version": "1.0.3",
+      "version": "1.0.6",
       "licence": "MIT",
       "text": 0
     },
@@ -2294,7 +2276,7 @@
     },
     {
       "name": "noxcturnal",
-      "version": "0.2.2",
+      "version": "0.2.5",
       "licence": "MIT",
       "text": 125
     },
@@ -2318,7 +2300,7 @@
     },
     {
       "name": "ob1",
-      "version": "0.88.1",
+      "version": "0.88.2",
       "licence": "MIT",
       "text": null
     },
@@ -2414,7 +2396,7 @@
     },
     {
       "name": "postcss",
-      "version": "8.5.34",
+      "version": "8.5.35",
       "licence": "MIT",
       "text": 137
     },
@@ -2546,7 +2528,7 @@
     },
     {
       "name": "react-native-worklets",
-      "version": "0.13.0",
+      "version": "0.13.3",
       "licence": "MIT",
       "text": 151
     },
