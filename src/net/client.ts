@@ -8,6 +8,12 @@ export function repositoryUrl(): string | null {
   return typeof repository === 'string' ? repository : null;
 }
 
+/** The published privacy policy: PRIVACY.md on the repository's main branch. */
+export function privacyPolicyUrl(): string | null {
+  const repository = repositoryUrl();
+  return repository ? `${repository}/blob/main/PRIVACY.md` : null;
+}
+
 /** `Aulos/<version> (+<repository>)`, from the version and `extra.repositoryUrl` of app.config.ts. */
 export function appUserAgent(): string {
   const repository = repositoryUrl();

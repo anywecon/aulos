@@ -320,7 +320,8 @@ export const en = {
     title: 'Search',
     placeholder: 'Songs, albums, artists, playlists',
     source: 'Search in',
-    remoteHint: 'Search public-domain and Creative Commons audio on the Internet Archive.',
+    remoteHint:
+      'Search audio on the Internet Archive. Track info and albums show the licence, when the source states one.',
     clear: 'Clear search',
     songs: 'Songs',
     albums: 'Albums',
@@ -356,9 +357,11 @@ export const en = {
     sourceCode: 'Source code',
     thirdParty: 'Third-party licences',
     thirdPartySummary: 'Open-source packages Aulos is built with',
+    privacyPolicy: 'Privacy policy',
+    privacyPolicySummary: 'What Aulos stores and what it sends',
     privacy: 'Privacy',
     privacyText:
-      'No accounts, no tracking, no analytics. Aulos only uses the network for the Internet Archive and your own PC.',
+      'No accounts, no tracking, no analytics. Aulos uses the network for the Internet Archive and your own PC, and loads the cover of the track playing on the PC from the address Nuclear gives.',
   },
   licences: {
     title: 'Third-party licences',

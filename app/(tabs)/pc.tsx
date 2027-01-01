@@ -7,7 +7,10 @@ import { TabScreen } from '@/ui/Layouts';
 import { PairingView } from '@/ui/pc/PairingView';
 import { RemoteView } from '@/ui/pc/RemoteView';
 
-/** Remote for Nuclear on the PC; the last PC used reconnects when the tab first opens. */
+/**
+ * Remote for Nuclear on the PC. Native tabs mount at app start, so the last PC used reconnects then,
+ * not when the tab is first opened (PRIVACY.md says so).
+ */
 export default function PcScreen() {
   const db = useDb();
   const paired = usePcStore((s) => s.pairing !== null);

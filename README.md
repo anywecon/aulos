@@ -1,7 +1,7 @@
 # Aulos
 
 An open-source, offline-first music player for Android. It plays the music already on your phone and
-works with no network at all; when you want more, it streams and downloads free music from the
+works with no network at all; when you want more, it streams and downloads audio from the
 [Internet Archive](https://archive.org) and remote-controls [Nuclear](https://github.com/nukeop/nuclear)
 on your PC. No accounts, no tracking, no analytics.
 
@@ -21,14 +21,15 @@ on your PC. No accounts, no tracking, no analytics.
   notification, lock-screen and Bluetooth controls.
 - **Collections.** Playlists with drag-to-reorder and JSON import/export, favourite tracks, albums
   and artists, listening history.
-- **Internet Archive.** Search, stream and download public-domain and Creative Commons audio
-  (MP3, FLAC or Ogg). Downloads continue in the background with a progress notification (Cancel
+- **Internet Archive.** Search, stream and download audio (MP3, FLAC or Ogg); Aulos shows the
+  licence when the source states one. Downloads continue in the background with a progress notification (Cancel
   stops them), resume after a restart, can be limited to Wi-Fi and to a storage budget, and play
   in airplane mode.
 - **Nuclear on your PC.** Find Nuclear on your Wi-Fi or type its IP address on the same Wi-Fi; a
   live remote with play/pause, skip, seek, volume, shuffle, repeat and favourite; the PC's queue,
   search on the PC, "Send to PC" for a phone track, and import of playlists exported from Nuclear.
-- **Private.** The only network traffic is to the Internet Archive (HTTPS) and to your own PC.
+- **Private.** Aulos uses the network for the Internet Archive (HTTPS) and your own PC, and loads the
+  cover of the track playing on the PC. See the [privacy policy](PRIVACY.md).
 
 More screenshots: [albums](docs/screenshots/2-albums.png), [search](docs/screenshots/5-search.png),
 [settings](docs/screenshots/7-settings.png).

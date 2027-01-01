@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { useDb } from '@/db/DbProvider';
-import { repositoryUrl } from '@/net/client';
+import { privacyPolicyUrl, repositoryUrl } from '@/net/client';
 import { useDownloadsStore } from '@/stores/downloads';
 import { useLibraryStore } from '@/stores/library';
 import { THEME_PREFERENCES, useSettingsStore, type ThemePreference } from '@/stores/settings';
@@ -33,6 +33,7 @@ export default function SettingsScreen() {
   const limitBytes = useSettingsStore((s) => s.downloads.limitBytes);
   const version = Constants.expoConfig?.version ?? '–';
   const repository = repositoryUrl();
+  const privacyPolicy = privacyPolicyUrl();
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.background }]}>
@@ -134,6 +135,19 @@ export default function SettingsScreen() {
               <View style={styles.fill}>
                 <AppText>{t('settings.sourceCode')}</AppText>
                 <AppText variant="secondary">{repository}</AppText>
+              </View>
+            </Pressable>
+          )}
+          {privacyPolicy && (
+            <Pressable
+              testID="settings-privacy-policy"
+              accessibilityRole="link"
+              onPress={() => void Linking.openURL(privacyPolicy)}
+              style={styles.link}>
+              <Icon name="policy" color={colors.textSecondary} />
+              <View style={styles.fill}>
+                <AppText>{t('settings.privacyPolicy')}</AppText>
+                <AppText variant="secondary">{t('settings.privacyPolicySummary')}</AppText>
               </View>
             </Pressable>
           )}
