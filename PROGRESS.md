@@ -1,6 +1,12 @@
-**Current:** M5 — done: Aulos 1.1.0 released 2026-12-12 (GitHub release v1.1.0, Latest); S23 Auto Backup check still inconclusive (Google transport key sync pending, 7-day backoff), emulator `bmgr` backup/restore is the evidence for the fix
-**Next step:** re-check the S23 backup after 2026-12-19 (DOGFOOD "1.1.0 rebuild: backup on the phone", step 3); then M6 (iOS) when planned
-**Last session:** 2026-12-12 — released 1.1.0: CHANGELOG dated, tag v1.1.0 on 68347d5, release with 4 APKs + SHA256SUMS.txt; downloaded assets verified (checksums, cert e4126faa…); CI green
+**Current:** M5 — done: Aulos 1.1.0 released 2026-12-12 (Latest); `main` has the tooling security update of 2027-01-01 (no release needed); S23 Auto Backup check still inconclusive
+**Next step:** re-check the S23 backup (due since 2026-12-19; DOGFOOD "1.1.0 rebuild: backup on the phone", step 3) and take the pending Expo SDK 58 patch updates (`npx expo install --check`); then M6 (iOS) when planned
+**Last session:** 2027-01-01 — HIGH advisories cleared (node-forge, ws, js-yaml, parse5): osv-scanner 0 critical, 0 high; 439 tests, Gradle, Maestro 15/15 on API 36, CI green; expo-doctor reports 9 outdated Expo patches
+
+## Security update 2027-01-01 (tooling only, after 1.1.0)
+
+- **Done:** node-forge 1.7.0, ws 7.5.16/8.23.4, js-yaml 3.15.3/4.3.3, semver 6.3.2/7.8.6, parse5 8.1.1 (override, proven by the new Jest project `jsdom`); licences file regenerated. Dependabot alerts for node-forge and semver closed, PRs #6 and #7 closed.
+- **Verified:** details in SESSIONS.md (2027-01-01). None of node-forge, ws, js-yaml, parse5 is in the Android bundle; semver is (through Reanimated), so 7.8.6 reaches users with the next release.
+- **Open risks:** 9 moderate and 2 low findings in glob and minimatch; expo-doctor reports 9 outdated Expo SDK 58 patches.
 
 ## M5 — Aulos 1.1.0 (released 2026-12-12)
 
