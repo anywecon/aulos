@@ -1,6 +1,6 @@
 /**
  * Renders the Aulos mark (a double pipe, the ancient aulos, drawn as a "Λ") into every icon and
- * splash PNG the app and the store metadata use. The mark is defined once here as SVG on the
+ * splash PNG the app and the store metadata use, and the 1024 × 500 Google Play feature graphic. The mark is defined once here as SVG on the
  * 108 × 108 adaptive-icon grid; headless Chrome or Edge rasterises it, so no image library is
  * needed. Output is committed; rerun only when the mark or its colours change.
  *
@@ -43,9 +43,14 @@ function mark(color: string): string {
 
 type Render = {
   file: string;
-  size: number;
+  width: number;
+  height: number;
   svg: string;
+  /** Play refuses a feature graphic with an alpha channel. */
+  opaque?: boolean;
 };
+
+const square = (size: number) => ({ width: size, height: size });
 
 const svg = (body: string) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="100%" height="100%">${body}</svg>`;
@@ -60,15 +65,33 @@ const legacyIcon = svg(
 const splash = (color: string) =>
   svg(`<g transform="translate(54 54) scale(1.45) translate(-54 -54)">${mark(color)}</g>`);
 
+/** Feature graphic: mark, name and one line, clear of the edges that Play may crop. */
+const featureGraphic =
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 500" width="100%" height="100%">` +
+  `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
+  `<stop offset="0" stop-color="${ICON_BACKGROUND}"/><stop offset="1" stop-color="#123A85"/>` +
+  `</linearGradient></defs><rect width="1024" height="500" fill="url(#g)"/>` +
+  `<g transform="translate(70 65) scale(3.43)">${mark(WHITE)}</g>` +
+  `<g fill="${WHITE}" font-family="Segoe UI, Roboto, Arial, sans-serif">` +
+  `<text x="440" y="255" font-size="120" font-weight="600">Aulos</text>` +
+  `<text x="446" y="315" font-size="34">Your music, offline first</text></g></svg>`;
+
 const RENDERS: Render[] = [
-  { file: join(IMAGES, 'icon.png'), size: 1024, svg: legacyIcon },
-  { file: join(IMAGES, 'android-icon-foreground.png'), size: 1024, svg: svg(mark(WHITE)) },
+  { file: join(IMAGES, 'icon.png'), ...square(1024), svg: legacyIcon },
+  { file: join(IMAGES, 'android-icon-foreground.png'), ...square(1024), svg: svg(mark(WHITE)) },
   // Only the alpha of the monochrome layer counts; black keeps it distinct from the foreground
   // file (lint IconDuplicates).
-  { file: join(IMAGES, 'android-icon-monochrome.png'), size: 1024, svg: svg(mark(BLACK)) },
-  { file: join(IMAGES, 'splash-icon.png'), size: 1024, svg: splash(LIGHT_MARK) },
-  { file: join(IMAGES, 'splash-icon-dark.png'), size: 1024, svg: splash(DARK_MARK) },
-  { file: join(FASTLANE_IMAGES, 'icon.png'), size: 512, svg: legacyIcon },
+  { file: join(IMAGES, 'android-icon-monochrome.png'), ...square(1024), svg: svg(mark(BLACK)) },
+  { file: join(IMAGES, 'splash-icon.png'), ...square(1024), svg: splash(LIGHT_MARK) },
+  { file: join(IMAGES, 'splash-icon-dark.png'), ...square(1024), svg: splash(DARK_MARK) },
+  { file: join(FASTLANE_IMAGES, 'icon.png'), ...square(512), svg: legacyIcon },
+  {
+    file: join(FASTLANE_IMAGES, 'featureGraphic.png'),
+    width: 1024,
+    height: 500,
+    svg: featureGraphic,
+    opaque: true,
+  },
 ];
 
 const BROWSERS = [
@@ -96,7 +119,7 @@ function main(): void {
       writeFileSync(
         page,
         `<!doctype html><html><body style="margin:0;background:transparent">` +
-          `<div style="width:${render.size}px;height:${render.size}px">${render.svg}</div></body></html>`,
+          `<div style="width:${render.width}px;height:${render.height}px">${render.svg}</div></body></html>`,
       );
       mkdirSync(resolve(render.file, '..'), { recursive: true });
       execFileSync(
@@ -106,8 +129,8 @@ function main(): void {
           '--disable-gpu',
           '--hide-scrollbars',
           '--force-device-scale-factor=1',
-          '--default-background-color=00000000',
-          `--window-size=${render.size},${render.size}`,
+          `--default-background-color=${render.opaque ? 'ffffffff' : '00000000'}`,
+          `--window-size=${render.width},${render.height}`,
           `--user-data-dir=${join(work, 'profile')}`,
           `--screenshot=${render.file}`,
           `file:///${page.replace(/\\/g, '/')}`,
@@ -115,7 +138,7 @@ function main(): void {
         { stdio: 'ignore' },
       );
       if (!existsSync(render.file)) throw new Error(`The browser wrote no ${render.file}`);
-      console.log(`${render.file} (${render.size} px)`);
+      console.log(`${render.file} (${render.width} × ${render.height})`);
     }
   } finally {
     rmSync(work, { recursive: true, force: true });

@@ -1,0 +1,74 @@
+# Play Console video for the dataSync foreground service (docs/play-store.md): the user downloads
+# an album, leaves the app, and the download goes on with its progress notification until it is
+# done. Emulator with API 31, because Android 14+ uses a user-initiated data transfer job instead.
+# Not part of the test suite. The archive is scripts/mock-archive.ts with fictional items only;
+# its header says how the APK reaches it. Prepare the emulator as in scripts/store-video-playback.yaml:
+#   node scripts/mock-archive.ts --media <folder of scripts/test-media.ps1 -Mode screenshots>
+#   maestro --device <emulator-serial> test --test-output-dir <folder> scripts/store-video-download.yaml
+# Convert and check it like the playback video, as docs/play/background-download.mp4.
+appId: com.anywecon.aulos
+---
+- runFlow: ../.maestro/common/fresh-start.yaml
+- tapOn: 'Search'
+- startRecording: background-download
+- tapOn:
+    id: 'search-source-archive'
+- tapOn:
+    id: 'search-input'
+- inputText: 'glass orchard'
+- extendedWaitUntil:
+    visible:
+      id: 'search-song-0'
+    timeout: 15000
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      id: 'search-album-0'
+- tapOn:
+    id: 'search-album-0'
+- extendedWaitUntil:
+    visible:
+      id: 'album-download'
+    timeout: 15000
+- tapOn:
+    id: 'album-download'
+- runFlow:
+    when:
+      visible: 'Allow Aulos to send you notifications?'
+    commands:
+      - tapOn: 'Allow'
+- pressKey: Home
+- waitForAnimationToEnd:
+    timeout: 2000
+- swipe:
+    start: '50%, 1%'
+    end: '50%, 70%'
+    duration: 300
+- extendedWaitUntil:
+    visible: 'Downloading.*'
+    timeout: 10000
+# The notification leaves when the last file is done, with the app still in the background.
+- extendedWaitUntil:
+    notVisible: 'Downloading.*'
+    timeout: 90000
+# Back closes the notification shade; in the app it leaves the album for the tabs.
+- back
+- launchApp:
+    stopApp: false
+- back
+- tapOn: 'Settings'
+- scrollUntilVisible:
+    element:
+      id: 'settings-downloads'
+- tapOn:
+    id: 'settings-downloads'
+- extendedWaitUntil:
+    visible:
+      id: 'download-completed-0'
+    timeout: 20000
+# Holds the picture: nothing matches, and the step is optional.
+- extendedWaitUntil:
+    visible: 'no such text'
+    timeout: 3000
+    optional: true
+- stopRecording

@@ -1,0 +1,66 @@
+# Play Console video for the mediaPlayback foreground service (docs/play-store.md): the user opens
+# an album, taps Play, leaves the app, and the music goes on with its media notification. Emulator
+# only, with the fictional media of `scripts/test-media.ps1 -Mode screenshots`. Not part
+# of the test suite. Prepare the emulator as in scripts/store-screenshots.yaml (without
+# `-e command notifications`), then:
+#   maestro --device <emulator-serial> test --test-output-dir <folder> scripts/store-video-playback.yaml
+#   ffmpeg -i <recording> -vf "scale=540:-2,fps=30" -c:v libx264 -crf 26 -pix_fmt yuv420p -an -movflags +faststart docs/play/media-playback.mp4
+# Watch the result before committing it.
+appId: com.anywecon.aulos
+---
+- runFlow: ../.maestro/common/fresh-start.yaml
+- runFlow:
+    file: ../.maestro/common/open-section.yaml
+    env:
+      SECTION: albums
+- extendedWaitUntil:
+    visible: 'Night Ferry'
+    timeout: 15000
+- startRecording: media-playback
+- tapOn: 'Night Ferry'
+- assertVisible:
+    id: 'album-play'
+- tapOn:
+    id: 'album-play'
+- runFlow:
+    when:
+      visible: 'Allow Aulos to send you notifications?'
+    commands:
+      - tapOn: 'Allow'
+- extendedWaitUntil:
+    visible:
+      id: 'mini-player'
+    timeout: 10000
+# No taps while the progress bar moves: Maestro waits up to 30 s for a still screen first.
+# Holds the picture: nothing matches, and the step is optional.
+- extendedWaitUntil:
+    visible: 'no such text'
+    timeout: 3000
+    optional: true
+- pressKey: Home
+- waitForAnimationToEnd:
+    timeout: 2000
+- swipe:
+    start: '50%, 1%'
+    end: '50%, 70%'
+    duration: 300
+- extendedWaitUntil:
+    visible: 'Harbour at Dusk'
+    timeout: 10000
+# Holds the picture: nothing matches, and the step is optional.
+- extendedWaitUntil:
+    visible: 'no such text'
+    timeout: 3000
+    optional: true
+- back
+- launchApp:
+    stopApp: false
+- assertVisible:
+    id: 'mini-player'
+# Holds the picture: nothing matches, and the step is optional.
+- extendedWaitUntil:
+    visible: 'no such text'
+    timeout: 3000
+    optional: true
+- stopRecording
+- stopApp

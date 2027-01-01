@@ -1,0 +1,1 @@
+Settings → About links the new privacy policy, which says what Aulos stores on the phone and what it sends. Library updates. First version prepared for Google Play; the APKs on GitHub continue with the same signing certificate.

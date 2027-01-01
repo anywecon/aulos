@@ -7,6 +7,24 @@ All notable changes to Aulos are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.1.1] - Unreleased
+
+First version prepared for Google Play. The APKs on GitHub continue, signed with the same
+certificate.
+
+### Added
+
+- Privacy policy ([PRIVACY.md](PRIVACY.md)), linked in Settings → About.
+- App bundle build for Google Play (versionCode 10039), signed with a separate upload key.
+
+### Changed
+
+- The privacy note in Settings also names the cover of the track playing on the PC, which is loaded
+  from the address Nuclear gives.
+- The Internet Archive hint in Search no longer says that all results are public domain or Creative
+  Commons; the licence of an item is shown when the source states one.
+- Expo SDK 58 updates (expo 58.1.5, expo-router 58.1.2 and 7 more) and tooling security updates.
+
 ## [1.1.0] - 2026-12-12
 
 ### Fixed
