@@ -1928,7 +1928,7 @@
     },
     {
       "name": "js-yaml",
-      "version": "4.3.2",
+      "version": "4.3.3",
       "licence": "MIT",
       "text": 104
     },
@@ -2276,7 +2276,7 @@
     },
     {
       "name": "node-forge",
-      "version": "1.4.4",
+      "version": "1.7.0",
       "licence": "(BSD-3-Clause OR GPL-2.0)",
       "text": 122
     },
@@ -2648,13 +2648,13 @@
     },
     {
       "name": "semver",
-      "version": "6.3.1",
+      "version": "6.3.2",
       "licence": "ISC",
       "text": 102
     },
     {
       "name": "semver",
-      "version": "7.8.5",
+      "version": "7.8.6",
       "licence": "ISC",
       "text": 102
     },
@@ -3020,13 +3020,13 @@
     },
     {
       "name": "ws",
-      "version": "7.5.14",
+      "version": "7.5.16",
       "licence": "MIT",
       "text": 193
     },
     {
       "name": "ws",
-      "version": "8.23.1",
+      "version": "8.23.4",
       "licence": "MIT",
       "text": 194
     },

@@ -68,7 +68,8 @@
     "typescript": "~6.0.3"
   },
   "overrides": {
-    "node-forge": "^1.4.3",
-    "cross-spawn": "^7.1.2"
+    "node-forge": "^1.7.0",
+    "cross-spawn": "^7.1.2",
+    "parse5": "^8.1.1"
   }
 }

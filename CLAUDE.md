@@ -34,6 +34,8 @@ Behind the TLS-intercepting proxy on the dev machine, prefix npm and Expo CLI co
 - Pure logic (diffs, mapping) lives in plain modules with unit tests; native and UI layers stay thin.
 - Functional components, async/await, early returns, no `any`, no placeholder code or TODO stubs.
 - New dependencies must be GPL-3.0-compatible; record licence checks in `SESSIONS.md`.
+- Every dependency bump, lockfile-only and Dependabot ones included: after `npm ci`, run `npm run licences` and commit `src/about/third-party-licences.json` with `package-lock.json` if it changed. `licenceReport.test.ts` compares the two, so CI fails on a stale file (Dependabot cannot run the script: make the bump on `main` or push the file to its branch).
+- `overrides` in `package.json` are security fixes for tooling. `parse5` 8 is ESM-only and newer than jsdom 26 asks for; the Jest project `jsdom` (`test/jsdom/`) proves it loads and parses. Drop the override when jest-environment-jsdom moves to a jsdom that uses a fixed parse5.
 - No network calls, analytics or telemetry unless SPEC.md asks for them.
 
 ## Privacy
